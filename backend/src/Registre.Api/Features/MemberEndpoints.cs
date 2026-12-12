@@ -1,0 +1,208 @@
+using Microsoft.EntityFrameworkCore;
+using Registre.Api.Common;
+using Registre.Api.Data;
+
+namespace Registre.Api.Features;
+
+public record RankRequest(string Name, List<string> Permissions);
+public record RankDto(int Id, string Name, IReadOnlyList<string> Permissions, bool IsFounder, int MemberCount);
+
+public record MemberRequest(string Name, string? Race, string? Notes, int RankId, string? Login, string? Password);
+public record MemberDto(
+    int Id, string Name, string Race, string Notes, int RankId, string Rank, string? Login,
+    DateTimeOffset JoinedAt, DateTimeOffset? LeftAt, long Contribution);
+
+public static class MemberEndpoints
+{
+    public static void MapMembers(this IEndpointRouteBuilder api)
+    {
+        var members = api.MapGroup("/members");
+
+        members.MapGet("/", async (RegistreDbContext db, CurrentMember current) =>
+        {
+            var viewer = await current.GetAsync();
+            var secrets = await current.SeesSecretsAsync();
+            var seesLogins = viewer.Rank.Permissions.Contains(Permissions.MembersManage);
+            var totals = await db.Movements
+                .Where(m => m.MemberId != null && (secrets || !m.IsSecret))
+                .GroupBy(m => m.MemberId!.Value)
+                .Select(g => new { g.Key, Total = g.Sum(m => m.Value) })
+                .ToDictionaryAsync(g => g.Key, g => g.Total);
+            var all = await db.Members.Include(m => m.Rank).OrderBy(m => m.Name).ToListAsync();
+
+            return all.Select(m => new MemberDto(
+                m.Id, m.Name, m.Race, m.Notes, m.RankId, m.Rank.Name, seesLogins ? m.Login : null,
+                m.JoinedAt, m.LeftAt, totals.GetValueOrDefault(m.Id)));
+        });
+
+        members.MapPost("/", async (MemberRequest request, RegistreDbContext db, CurrentMember current, Ledger ledger) =>
+        {
+            var actor = await current.RequireAsync(Permissions.MembersManage);
+            return await ledger.WriteAsync(async () =>
+            {
+                var member = new Member { Name = "", JoinedAt = DateTimeOffset.UtcNow };
+                await ApplyAsync(db, actor, member, request);
+                db.Members.Add(member);
+                await db.SaveChangesAsync();
+                return new { member.Id };
+            });
+        });
+
+        members.MapPut("/{id:int}", async (int id, MemberRequest request, RegistreDbContext db, CurrentMember current, Ledger ledger) =>
+        {
+            var actor = await current.RequireAsync(Permissions.MembersManage);
+            return await ledger.WriteAsync(async () =>
+            {
+                var member = await LoadAsync(db, actor, id);
+                await ApplyAsync(db, actor, member, request);
+                return new { member.Id };
+            });
+        });
+
+        // A departure keeps the member's lines in the ledger.
+        members.MapDelete("/{id:int}", async (int id, RegistreDbContext db, CurrentMember current, Ledger ledger) =>
+        {
+            var actor = await current.RequireAsync(Permissions.MembersManage);
+            return await ledger.WriteAsync(async () =>
+            {
+                var member = await LoadAsync(db, actor, id);
+                if (member.Id == actor.Id) throw RegistreException.Invalid("Nul ne peut rayer son propre nom.");
+                if (member.Rank.IsFounder) await GuardLastFounderAsync(db, member.Id);
+
+                member.LeftAt = DateTimeOffset.UtcNow;
+                member.Login = null;
+                member.PasswordHash = null;
+                member.SessionVersion++;
+                return new { member.Id };
+            });
+        });
+
+        members.MapPost("/{id:int}/reinstate", async (int id, RegistreDbContext db, CurrentMember current, Ledger ledger) =>
+        {
+            var actor = await current.RequireAsync(Permissions.MembersManage);
+            return await ledger.WriteAsync(async () =>
+            {
+                var member = await LoadAsync(db, actor, id);
+                member.LeftAt = null;
+                return new { member.Id };
+            });
+        });
+
+        var ranks = api.MapGroup("/ranks");
+
+        ranks.MapGet("/", async (RegistreDbContext db, CurrentMember current) =>
+        {
+            await current.GetAsync();
+            return await db.Ranks.OrderBy(r => r.Id)
+                .Select(r => new RankDto(r.Id, r.Name, r.Permissions, r.IsFounder,
+                    db.Members.Count(m => m.RankId == r.Id && m.LeftAt == null)))
+                .ToListAsync();
+        });
+
+        ranks.MapPost("/", async (RankRequest request, RegistreDbContext db, CurrentMember current) =>
+        {
+            var actor = await current.RequireAsync(Permissions.RanksManage);
+            var rank = new Rank { Name = Check.Name(request.Name, "Nom du rang"), Permissions = Grant(actor, request.Permissions) };
+            db.Ranks.Add(rank);
+            await db.SaveChangesAsync();
+            return new { rank.Id };
+        });
+
+        ranks.MapPut("/{id:int}", async (int id, RankRequest request, RegistreDbContext db, CurrentMember current) =>
+        {
+            var actor = await current.RequireAsync(Permissions.RanksManage);
+            var rank = await db.Ranks.FindAsync(id) ?? throw RegistreException.NotFound();
+            GuardAuthority(actor, rank);
+            rank.Name = Check.Name(request.Name, "Nom du rang");
+            if (!rank.IsFounder) rank.Permissions = Grant(actor, request.Permissions);
+            await db.SaveChangesAsync();
+            return new { rank.Id };
+        });
+
+        ranks.MapDelete("/{id:int}", async (int id, RegistreDbContext db, CurrentMember current) =>
+        {
+            var actor = await current.RequireAsync(Permissions.RanksManage);
+            var rank = await db.Ranks.FindAsync(id) ?? throw RegistreException.NotFound();
+            GuardAuthority(actor, rank);
+            if (rank.IsFounder) throw RegistreException.Invalid("Le rang des fondateurs ne peut être aboli.");
+            if (await db.Members.AnyAsync(m => m.RankId == id))
+                throw RegistreException.Conflict("Des noms du registre portent encore ce rang.");
+            db.Ranks.Remove(rank);
+            await db.SaveChangesAsync();
+            return Results.NoContent();
+        });
+    }
+
+    /// <summary>Nobody may act on a rank holding powers they lack themselves.</summary>
+    private static void GuardAuthority(Member actor, Rank rank)
+    {
+        if (actor.Rank.IsFounder) return;
+        if (rank.IsFounder || rank.Permissions.Except(actor.Rank.Permissions).Any())
+            throw RegistreException.Forbidden("Ce rang dépasse votre autorité.");
+    }
+
+    private static List<string> Grant(Member actor, List<string>? requested)
+    {
+        var permissions = (requested ?? []).Distinct().ToList();
+        if (permissions.Except(Permissions.All).Any()) throw RegistreException.Invalid("Privilège inconnu.");
+        if (permissions.Except(actor.Rank.Permissions).Any())
+            throw RegistreException.Forbidden("Vous ne pouvez accorder un privilège que vous ne détenez pas.");
+        return permissions;
+    }
+
+    private static async Task<Member> LoadAsync(RegistreDbContext db, Member actor, int id)
+    {
+        var member = await db.Members.Include(m => m.Rank).SingleOrDefaultAsync(m => m.Id == id)
+            ?? throw RegistreException.NotFound();
+        GuardAuthority(actor, member.Rank);
+        return member;
+    }
+
+    private static async Task GuardLastFounderAsync(RegistreDbContext db, int memberId)
+    {
+        var others = await db.Members.AnyAsync(m =>
+            m.Id != memberId && m.Rank.IsFounder && m.LeftAt == null && m.PasswordHash != null);
+        if (!others) throw RegistreException.Conflict("Le clan ne peut rester sans chef.");
+    }
+
+    private static async Task ApplyAsync(RegistreDbContext db, Member actor, Member member, MemberRequest request)
+    {
+        var rank = await db.Ranks.FindAsync(request.RankId) ?? throw RegistreException.Invalid("Rang inconnu.");
+        GuardAuthority(actor, rank);
+        if (member.Id != 0 && member.Rank.IsFounder && !rank.IsFounder) await GuardLastFounderAsync(db, member.Id);
+
+        var name = Check.Name(request.Name, "Nom");
+        var lowered = name.ToLower();
+        if (await db.Members.AnyAsync(m => m.Id != member.Id && m.Name.ToLower() == lowered))
+            throw RegistreException.Conflict("Ce nom figure déjà au registre.");
+
+        member.Name = name;
+        member.Race = Check.Text(request.Race);
+        member.Notes = Check.Text(request.Notes);
+        member.RankId = rank.Id;
+        member.Rank = rank;
+
+        // A blank login leaves the member listed without access to the register.
+        var login = string.IsNullOrWhiteSpace(request.Login) ? null : Passwords.Login(request.Login);
+        if (login is null)
+        {
+            if (member.Id == actor.Id) throw RegistreException.Invalid("Vous ne pouvez abandonner votre propre accès.");
+            if (member.Id != 0 && rank.IsFounder && member.Login != null) await GuardLastFounderAsync(db, member.Id);
+            member.PasswordHash = null;
+            member.SessionVersion++;
+        }
+        else if (!string.IsNullOrEmpty(request.Password))
+        {
+            // One's own password asks for the old one, on its dedicated page.
+            if (member.Id == actor.Id)
+                throw RegistreException.Invalid("Changez votre propre mot de passe depuis la page « Mot de passe ».");
+            member.PasswordHash = Passwords.Hash(member, request.Password);
+            member.SessionVersion++;
+        }
+        else if (member.PasswordHash is null)
+        {
+            throw RegistreException.Invalid("Donnez un mot de passe à ce nouvel accès.");
+        }
+        member.Login = login;
+    }
+}
