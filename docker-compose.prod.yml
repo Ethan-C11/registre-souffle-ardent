@@ -1,0 +1,35 @@
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: registre
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+      POSTGRES_DB: registre
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U registre"]
+      interval: 5s
+      retries: 10
+
+  api:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Registre: Host=db;Database=registre;Username=registre;Password=${POSTGRES_PASSWORD}
+      AllowedHosts: souffle-ardent.ec-website.fr
+      # nginx reaches the container through the Docker gateway, not through loopback. The port below is only
+      # open to this machine, and nginx overwrites the forwarded address.
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+    ports:
+      - "127.0.0.1:8090:8080"
+    volumes:
+      - keys:/home/app/.aspnet/DataProtection-Keys
+
+volumes:
+  db:
+  keys:

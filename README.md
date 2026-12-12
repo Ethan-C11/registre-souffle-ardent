@@ -67,3 +67,10 @@ Le réglage par défaut vise un usage local. Pour le mettre en ligne :
 3. Servir en HTTPS : hors développement, le cookie n'est envoyé que par ce biais. Un proxy inverse n'est cru
    sur l'adresse d'origine que s'il est sur la même machine.
 4. Restreindre `AllowedHosts` à votre domaine, et fonder le clan avant d'ouvrir l'accès.
+
+`Dockerfile`, `docker-compose.prod.yml` et `deploy/nginx.conf` font ces quatre étapes. Sur le serveur, avec le
+dépôt dans `src/` et un fichier `.env` à côté contenant `POSTGRES_PASSWORD` :
+
+```bash
+docker compose -p registre-souffle-ardent --env-file .env -f src/docker-compose.prod.yml up -d --build
+```
