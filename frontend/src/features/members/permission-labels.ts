@@ -15,5 +15,4 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   'salaries.pay': 'Verser les salaires',
   'taxes.manage': 'Établir le barème et inscrire les taxes',
   'reports.export': 'Tirer les feuillets de la semaine',
-  'secret.access': "Lire et écrire à l'encre invisible",
 }

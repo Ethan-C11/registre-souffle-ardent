@@ -3,7 +3,6 @@ import { ActionError } from '@/components/ActionError'
 import { ConfirmButton } from '@/components/ConfirmButton'
 import { PageHeader } from '@/components/PageHeader'
 import { QueryView } from '@/components/QueryView'
-import { SecretMark } from '@/components/SecretMark'
 import { Button } from '@/components/ui/Button'
 import { Table } from '@/components/ui/Table'
 import { useCan } from '@/features/auth/api'
@@ -49,7 +48,6 @@ export function ExpensesPage() {
                   <td>{expense.member}</td>
                   <td>
                     {expense.reason}
-                    {expense.isSecret && <SecretMark />}
                   </td>
                   <td className="whitespace-nowrap">{septims(expense.amount)}</td>
                   <td>

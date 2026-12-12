@@ -49,9 +49,7 @@ cd frontend && npm test && npm run build
 | Notes de frais | Les septims ne sortent des coffres que lorsque la note est remboursée. |
 | Semaine | Du Morndas au Sundas. Résultat = ventes + prestations rendues − achats − notes de frais − salaires − prestations payées. |
 | Taxe | Taille progressive sur le bénéfice de la semaine, par tranches, plus l'Agrément du secteur d'activité. Tranches et secteurs sont définis par l'Admin (« La Semaine », puis « Définir les tranches et les secteurs ») ; aucun n'est prérempli. Une seule inscription par semaine, au montant réellement payé. |
-| Encre invisible | Les écrits secrets ne sont lisibles qu'avec le privilège **et** la chandelle approchée. Ils ne comptent ni dans la taxe ni dans les feuillets ordinaires, et sont numérotés à part (S-1, S-2…). |
-| Coffres | Deux bourses séparées, officielle et secrète, qui ne descendent jamais sous zéro. Une dépense secrète ne puise que dans la bourse secrète. Pour y verser des septims du clan : une correction « retirer » à l'encre ordinaire, puis une correction « ajouter » à l'encre invisible. |
-| Réserves | Les quantités à l'écran sont les vraies, mouvements secrets compris. |
+| Hors registre | L'**Admin** seul peut faire entrer ou sortir septims et marchandises sans rien inscrire : ni ligne, ni auteur, ni date. Seuls les stocks et les coffres changent ; la semaine, les taxes et les participations l'ignorent. |
 | Sessions | « Fermer le registre » déconnecte le membre de tous ses appareils. |
 | Essais de connexion | 5 essais ratés par nom et par adresse (50 par nom au total) bloquent ce nom 5 minutes. |
 | Dates | Affichées en calendrier de Tamriel, 2026 valant 4E 226. |

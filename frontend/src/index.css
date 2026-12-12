@@ -15,19 +15,6 @@
   --font-body: 'IM Fell English', serif;
 }
 
-/* The hidden pages: same register, read by candlelight. */
-.secret {
-  --color-wood: #0d0a10;
-  --color-page: #2a2230;
-  --color-page-deep: #3a2f42;
-  --color-ink: #e6d9f0;
-  --color-ink-faded: #b3a0c2;
-  --color-rule: #6f5a80;
-  --color-wax: #e58ab0;
-  --color-wax-ink: #22101a;
-  --color-moss: #9ec083;
-}
-
 @layer base {
   body {
     background:

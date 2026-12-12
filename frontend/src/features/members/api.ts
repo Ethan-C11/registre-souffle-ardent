@@ -42,7 +42,6 @@ export type ContributionInput = {
   quantity: number
   gold: number
   reason: string
-  isSecret: boolean
 }
 
 export function useMembers() {

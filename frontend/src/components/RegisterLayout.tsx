@@ -1,6 +1,5 @@
 import { NavLink, Outlet } from 'react-router'
 import { useLogout, type Permission, type Session } from '@/features/auth/api'
-import { useSecretMode } from '@/features/auth/secret-mode'
 import { cn } from '@/lib/cn'
 import { Button } from './ui/Button'
 
@@ -20,7 +19,6 @@ const CHAPTERS: { to: string; label: string; needs?: Permission }[] = [
 ]
 
 export function RegisterLayout({ clanName, member }: { clanName: string; member: Session }) {
-  const secret = useSecretMode()
   const logout = useLogout()
 
   return (
@@ -44,11 +42,6 @@ export function RegisterLayout({ clanName, member }: { clanName: string; member:
             </NavLink>
           ))}
         </nav>
-        {secret.allowed && (
-          <Button variant="quill" size="sm" aria-pressed={secret.active} onClick={secret.toggle}>
-            {secret.active ? 'Souffler la chandelle' : 'Approcher la chandelle'}
-          </Button>
-        )}
         <div className="flex flex-wrap justify-center gap-3">
           <NavLink to="/acces" className="text-sm underline">
             Mot de passe
@@ -58,8 +51,7 @@ export function RegisterLayout({ clanName, member }: { clanName: string; member:
           </Button>
         </div>
       </aside>
-      {/* Turning the candle closes any open leaf, so a secret draft can never be sealed in the open. */}
-      <main key={String(secret.active)} className="parchment min-w-0 flex-1 p-4 sm:p-8 print:p-0">
+      <main className="parchment min-w-0 flex-1 p-4 sm:p-8 print:p-0">
         <Outlet />
       </main>
     </div>

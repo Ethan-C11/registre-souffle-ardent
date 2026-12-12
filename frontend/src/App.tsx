@@ -3,7 +3,7 @@ import { RegisterLayout } from '@/components/RegisterLayout'
 import { Button } from '@/components/ui/Button'
 import { useStatus } from '@/features/auth/api'
 import { FoundingGate, LoginGate } from '@/features/auth/GatePage'
-import { SecretModeProvider } from '@/features/auth/secret-mode'
+import { useForgetOnSignOut } from '@/features/auth/use-forget-on-sign-out'
 import { AccessPage } from '@/pages/AccessPage'
 import { ChroniclePage } from '@/pages/ChroniclePage'
 import { ClientsPage } from '@/pages/ClientsPage'
@@ -21,6 +21,7 @@ import { WeekPage } from '@/pages/WeekPage'
 
 export function App() {
   const status = useStatus()
+  useForgetOnSignOut()
 
   if (status.isPending) return null
   // A failed refresh keeps the pages already open, with whatever is being written on them.
@@ -37,39 +38,34 @@ export function App() {
 
   const { needsFounding, clanName, member } = status.data
 
+  if (needsFounding) return <FoundingGate />
+  if (!member) return <LoginGate clanName={clanName} />
+
   return (
-    <SecretModeProvider>
-      {needsFounding ? (
-        <FoundingGate />
-      ) : !member ? (
-        <LoginGate clanName={clanName} />
-      ) : (
-        <Routes>
-          <Route element={<RegisterLayout clanName={clanName} member={member} />}>
-            {member.permissions.includes('register.view') ? (
-              <>
-                <Route index element={<CoffersPage />} />
-                <Route path="participations" element={<ParticipationsPage />} />
-                <Route path="compagnie" element={<MembersPage />} />
-                <Route path="roles" element={<RanksPage />} />
-                <Route path="tickets" element={<OrdersPage />} />
-                <Route path="commandes" element={<RecurringOrdersPage />} />
-                <Route path="clients" element={<ClientsPage />} />
-                <Route path="fournisseurs" element={<SuppliersPage />} />
-                <Route path="frais" element={<ExpensesPage />} />
-                <Route path="semaine" element={<WeekPage />} />
-                <Route path="bareme" element={<ScalePage />} />
-                <Route path="chroniques" element={<ChroniclePage />} />
-                <Route path="feuillets" element={<ReportPage />} />
-              </>
-            ) : (
-              <Route index element={<ParticipationsPage />} />
-            )}
-            <Route path="acces" element={<AccessPage />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Route>
-        </Routes>
-      )}
-    </SecretModeProvider>
+    <Routes>
+      <Route element={<RegisterLayout clanName={clanName} member={member} />}>
+        {member.permissions.includes('register.view') ? (
+          <>
+            <Route index element={<CoffersPage />} />
+            <Route path="participations" element={<ParticipationsPage />} />
+            <Route path="compagnie" element={<MembersPage />} />
+            <Route path="roles" element={<RanksPage />} />
+            <Route path="tickets" element={<OrdersPage />} />
+            <Route path="commandes" element={<RecurringOrdersPage />} />
+            <Route path="clients" element={<ClientsPage />} />
+            <Route path="fournisseurs" element={<SuppliersPage />} />
+            <Route path="frais" element={<ExpensesPage />} />
+            <Route path="semaine" element={<WeekPage />} />
+            <Route path="bareme" element={<ScalePage />} />
+            <Route path="chroniques" element={<ChroniclePage />} />
+            <Route path="feuillets" element={<ReportPage />} />
+          </>
+        ) : (
+          <Route index element={<ParticipationsPage />} />
+        )}
+        <Route path="acces" element={<AccessPage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
+    </Routes>
   )
 }

@@ -8,7 +8,6 @@ export type Report = {
   clanName: string
   weekStart: string
   weekEnd: string
-  includesSecrets: boolean
   drawnUpBy: string
   openingGold: number
   closingGold: number

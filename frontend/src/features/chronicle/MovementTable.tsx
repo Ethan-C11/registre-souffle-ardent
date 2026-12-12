@@ -1,6 +1,5 @@
-import { SecretMark } from '@/components/SecretMark'
 import { Table } from '@/components/ui/Table'
-import { entryNumber, signed } from '@/lib/format'
+import { signed } from '@/lib/format'
 import { formatShort } from '@/lib/tamriel-date'
 import { KIND_LABELS, type Movement } from './api'
 
@@ -23,8 +22,7 @@ export function MovementTable({ movements }: { movements: Movement[] }) {
             <td className="whitespace-nowrap">{formatShort(movement.occurredAt)}</td>
             <td>
               {KIND_LABELS[movement.kind]}
-              {movement.orderId !== null && <span className="text-ink-faded"> (ticket n° {entryNumber(movement.orderId)})</span>}
-              {movement.isSecret && <SecretMark />}
+              {movement.orderId !== null && <span className="text-ink-faded"> (ticket n° {movement.orderId})</span>}
             </td>
             <td>{movement.item && `${signed(movement.quantity)} ${movement.item}`}</td>
             <td>{movement.gold !== 0 && signed(movement.gold)}</td>

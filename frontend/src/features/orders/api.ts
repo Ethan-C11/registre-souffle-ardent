@@ -18,7 +18,6 @@ export type Order = {
   handler: string
   notes: string
   dueDate: string | null
-  isSecret: boolean
   createdBy: string
   closedBy: string | null
   closedAt: string | null
@@ -34,7 +33,6 @@ export type OrderInput = {
   handlerId: number | null
   notes: string
   dueDate: string | null
-  isSecret: boolean
   lines: LineInput[]
 }
 
@@ -47,12 +45,11 @@ export type RecurringOrder = {
   intervalDays: number
   nextDate: string
   active: boolean
-  isSecret: boolean
   total: number
   lines: Line[]
 }
 
-export type RecurringOrderInput = Pick<OrderInput, 'type' | 'counterparty' | 'notes' | 'isSecret' | 'lines'> & {
+export type RecurringOrderInput = Pick<OrderInput, 'type' | 'counterparty' | 'notes' | 'lines'> & {
   label: string
   intervalDays: number
   nextDate: string

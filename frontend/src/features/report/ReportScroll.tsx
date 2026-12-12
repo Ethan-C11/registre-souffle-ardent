@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { MovementTable } from '@/features/chronicle/MovementTable'
 import { STATUS_LABELS, TRADE_LABELS } from '@/features/orders/api'
-import { entryNumber, septims, signed } from '@/lib/format'
+import { septims, signed } from '@/lib/format'
 import { formatLong, toIsoDate } from '@/lib/tamriel-date'
 import type { Report } from './api'
 
@@ -27,7 +27,7 @@ export function ReportScroll({ report }: { report: Report }) {
     <article className="border-4 border-double border-rule p-6 sm:p-10">
       <header className="text-center">
         <p className="text-sm tracking-[0.3em] uppercase">
-          {report.includesSecrets ? 'Feuillets à brûler après lecture' : 'Feuillets du registre'}
+          Feuillets du registre
         </p>
         <h1 className="text-3xl">{report.clanName}</h1>
         <p className="italic">
@@ -61,7 +61,7 @@ export function ReportScroll({ report }: { report: Report }) {
         <ul>
           {report.orders.map((order) => (
             <li key={order.id} className="border-b border-dotted border-rule py-1">
-              N° {entryNumber(order.id)}, {TRADE_LABELS[order.type].toLowerCase()} avec <strong>{order.counterparty}</strong> :{' '}
+              N° {order.id}, {TRADE_LABELS[order.type].toLowerCase()} avec <strong>{order.counterparty}</strong> :{' '}
               {order.lines.map((l) => `${l.quantity} × ${l.item ?? l.label}`).join(', ')}, pour {septims(order.total)}.{' '}
               <em>
                 {STATUS_LABELS[order.status]}. Employé : {order.handler}.

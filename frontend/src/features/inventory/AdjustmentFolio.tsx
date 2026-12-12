@@ -1,18 +1,15 @@
 import { useState } from 'react'
 import { Folio } from '@/components/Folio'
-import { Checkbox, Field, Input, Select } from '@/components/ui/fields'
-import { useSecretMode } from '@/features/auth/secret-mode'
+import { Field, Input, Select } from '@/components/ui/fields'
 import { useAdjust, useItems } from './api'
 
 export function AdjustmentFolio({ onClose }: { onClose: () => void }) {
   const adjust = useAdjust()
   const items = useItems()
-  const secret = useSecretMode()
   const [itemId, setItemId] = useState('')
   const [direction, setDirection] = useState(1)
   const [amount, setAmount] = useState('')
   const [reason, setReason] = useState('')
-  const [isSecret, setSecret] = useState(secret.active)
 
   const isCoin = itemId === ''
 
@@ -31,7 +28,6 @@ export function AdjustmentFolio({ onClose }: { onClose: () => void }) {
             quantity: isCoin ? 0 : delta,
             gold: isCoin ? delta : 0,
             reason,
-            isSecret: isSecret && secret.active,
           },
           { onSuccess: onClose },
         )
@@ -68,9 +64,6 @@ export function AdjustmentFolio({ onClose }: { onClose: () => void }) {
       <Field label="Motif (recensement, perte, vol…)">
         <Input required value={reason} onChange={(e) => setReason(e.target.value)} />
       </Field>
-      {secret.active && (
-        <Checkbox label="À l'encre invisible" checked={isSecret} onChange={(e) => setSecret(e.target.checked)} />
-      )}
     </Folio>
   )
 }

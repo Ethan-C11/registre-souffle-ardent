@@ -2,8 +2,6 @@ import { useQuery } from '@tanstack/react-query'
 import { http } from '@/api/http'
 import { useRegisterMutation } from '@/api/use-register-mutation'
 
-export type Book = 'official' | 'hidden'
-
 export type Totals = {
   purchases: number
   sales: number
@@ -40,7 +38,7 @@ export type Week = {
   weekStart: string
   weekEnd: string
   totals: Totals
-  forecast: Forecast | null
+  forecast: Forecast
   payment: TaxRecord | null
 }
 
@@ -48,16 +46,16 @@ export type Bracket = { from: number; rate: number }
 export type Sector = { id: number | null; name: string; fee: number }
 export type Scale = { brackets: Bracket[]; sectors: Sector[]; sectorId: number | null }
 
-export function useWeek(start: string, book: Book, sectorId: string) {
+export function useWeek(start: string, sectorId: string) {
   return useQuery({
-    queryKey: ['week', start, book, sectorId],
+    queryKey: ['week', start, sectorId],
     queryFn: ({ signal }) => {
-      const params = new URLSearchParams({ start, book })
+      const params = new URLSearchParams({ start })
       if (sectorId) params.set('sectorId', sectorId)
       return http.get<Week>(`/week?${params}`, signal)
     },
     // Keeps the page in place while another trade is being weighed.
-    placeholderData: (previous, query) => (query?.queryKey[1] === start && query.queryKey[2] === book ? previous : undefined),
+    placeholderData: (previous, query) => (query?.queryKey[1] === start ? previous : undefined),
   })
 }
 

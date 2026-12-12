@@ -17,9 +17,8 @@ export type Permission =
   | 'suppliers.manage'
   | 'taxes.manage'
   | 'reports.export'
-  | 'secret.access'
 
-export type Session = { id: number; name: string; rank: string; permissions: Permission[] }
+export type Session = { id: number; name: string; rank: string; permissions: Permission[]; isAdmin: boolean }
 export type Status = { needsFounding: boolean; clanName: string; member: Session | null }
 
 export type FoundInput = { clanName: string; name: string; login: string; password: string }

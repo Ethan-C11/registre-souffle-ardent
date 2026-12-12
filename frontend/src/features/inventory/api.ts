@@ -26,8 +26,9 @@ export type AdjustmentInput = {
   quantity: number
   gold: number
   reason: string
-  isSecret: boolean
 }
+
+export type OffBookInput = { itemId: number | null; quantity: number; gold: number }
 
 export function useItems() {
   return useQuery({ queryKey: ['items'], queryFn: ({ signal }) => http.get<Item[]>('/items', signal) })
@@ -69,4 +70,8 @@ export function useDeleteCategory() {
 
 export function useAdjust() {
   return useRegisterMutation((input: AdjustmentInput) => http.post('/movements/adjustments', input))
+}
+
+export function useOffBook() {
+  return useRegisterMutation((input: OffBookInput) => http.post('/off-book', input))
 }

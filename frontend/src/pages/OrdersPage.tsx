@@ -4,7 +4,6 @@ import { ActionError } from '@/components/ActionError'
 import { ConfirmButton } from '@/components/ConfirmButton'
 import { PageHeader } from '@/components/PageHeader'
 import { QueryView } from '@/components/QueryView'
-import { SecretMark } from '@/components/SecretMark'
 import { Button } from '@/components/ui/Button'
 import { Field, Select } from '@/components/ui/fields'
 import { useCan } from '@/features/auth/api'
@@ -22,7 +21,7 @@ import {
 } from '@/features/orders/api'
 import { OrderFolio } from '@/features/orders/OrderFolio'
 import { useParties } from '@/features/parties/api'
-import { entryNumber, septims } from '@/lib/format'
+import { septims } from '@/lib/format'
 import { formatShort } from '@/lib/tamriel-date'
 
 function confirmation(type: TradeType): string {
@@ -94,8 +93,7 @@ export function OrdersPage() {
                 <li key={order.id} className="border border-rule p-4">
                   <div className="flex flex-wrap justify-between gap-2">
                     <h2 className="text-xl">
-                      N° {entryNumber(order.id)} · {TRADE_LABELS[order.type]} · {order.counterparty}
-                      {order.isSecret && <SecretMark />}
+                      N° {order.id} · {TRADE_LABELS[order.type]} · {order.counterparty}
                     </h2>
                     <p className="italic">{STATUS_LABELS[order.status]}</p>
                   </div>

@@ -25,7 +25,6 @@ export type Movement = {
   recordedBy: string
   orderId: number | null
   reason: string
-  isSecret: boolean
 }
 
 export type MovementFilters = { week?: string; memberId?: number; itemId?: number; byOrder?: boolean }

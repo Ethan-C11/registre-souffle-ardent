@@ -7,7 +7,7 @@ import { QueryView } from '@/components/QueryView'
 import { Button } from '@/components/ui/Button'
 import { Checkbox, Field, Select } from '@/components/ui/fields'
 import { Table } from '@/components/ui/Table'
-import { useCan } from '@/features/auth/api'
+import { useCan, useStatus } from '@/features/auth/api'
 import { AdjustmentFolio } from '@/features/inventory/AdjustmentFolio'
 import {
   useArchiveItem,
@@ -20,9 +20,10 @@ import {
 import { CategoryMenu, matchesCategory } from '@/features/inventory/CategoryMenu'
 import { CategoryPanel } from '@/features/inventory/CategoryPanel'
 import { ItemFolio } from '@/features/inventory/ItemFolio'
+import { OffBookFolio } from '@/features/inventory/OffBookFolio'
 import { amount, roman, septims } from '@/lib/format'
 
-type Open = { kind: 'item'; item: Item | null } | { kind: 'adjustment' } | { kind: 'categories' } | null
+type Open = { kind: 'item'; item: Item | null } | { kind: 'adjustment' | 'categories' | 'off-book' } | null
 
 export function CoffersPage() {
   const items = useItems()
@@ -32,6 +33,7 @@ export function CoffersPage() {
   const classify = useClassifyItems()
   const canManage = useCan('inventory.manage')
   const canAdjust = useCan('inventory.adjust')
+  const isAdmin = useStatus().data?.member?.isAdmin
   const [open, setOpen] = useState<Open>(null)
   const [showArchived, setShowArchived] = useState(false)
   const [picked, setPicked] = useState<number[]>([])
@@ -70,6 +72,11 @@ export function CoffersPage() {
               Corriger les réserves
             </Button>
           )}
+          {isAdmin && (
+            <Button variant="quill" onClick={() => setOpen({ kind: 'off-book' })}>
+              Transaction hors registre
+            </Button>
+          )}
         </div>
       </PageHeader>
 
@@ -90,6 +97,7 @@ export function CoffersPage() {
       )}
       {open?.kind === 'adjustment' && <AdjustmentFolio onClose={() => setOpen(null)} />}
       {open?.kind === 'categories' && <CategoryPanel onClose={() => setOpen(null)} />}
+      {open?.kind === 'off-book' && <OffBookFolio onClose={() => setOpen(null)} />}
       <ActionError errors={[archive.error, classify.error]} />
 
       <QueryView query={items}>

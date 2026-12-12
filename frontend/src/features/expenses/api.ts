@@ -12,13 +12,12 @@ export type Expense = {
   amount: number
   reason: string
   status: ExpenseStatus
-  isSecret: boolean
   decidedBy: string | null
   decidedAt: string | null
 }
 
-export type ExpenseInput = { memberId: number; date: string; amount: number; reason: string; isSecret: boolean }
-export type SalaryInput = { memberId: number; amount: number; reason: string; isSecret: boolean }
+export type ExpenseInput = { memberId: number; date: string; amount: number; reason: string }
+export type SalaryInput = { memberId: number; amount: number; reason: string }
 
 export const EXPENSE_LABELS: Record<ExpenseStatus, string> = {
   pending: 'En attente',

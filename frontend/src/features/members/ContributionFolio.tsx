@@ -1,20 +1,17 @@
 import { useState } from 'react'
 import { Folio } from '@/components/Folio'
-import { Checkbox, Field, Input, MoneyInput, Select } from '@/components/ui/fields'
-import { useSecretMode } from '@/features/auth/secret-mode'
+import { Field, Input, MoneyInput, Select } from '@/components/ui/fields'
 import { useItems } from '@/features/inventory/api'
 import { useContribute, type ContributionInput, type Member } from './api'
 
 export function ContributionFolio({ member, onClose }: { member: Member; onClose: () => void }) {
   const contribute = useContribute()
   const items = useItems()
-  const secret = useSecretMode()
   const [kind, setKind] = useState<ContributionInput['kind']>('deposit')
   const [itemId, setItemId] = useState('')
   const [quantity, setQuantity] = useState('')
   const [gold, setGold] = useState('')
   const [reason, setReason] = useState('')
-  const [isSecret, setSecret] = useState(secret.active)
 
   return (
     <Folio
@@ -32,7 +29,6 @@ export function ContributionFolio({ member, onClose }: { member: Member; onClose
             quantity: Number(quantity),
             gold: Number(gold),
             reason,
-            isSecret: isSecret && secret.active,
           },
           { onSuccess: onClose },
         )
@@ -72,9 +68,6 @@ export function ContributionFolio({ member, onClose }: { member: Member; onClose
       <Field label="Annotation" className="sm:col-span-2">
         <Input value={reason} onChange={(e) => setReason(e.target.value)} />
       </Field>
-      {secret.active && (
-        <Checkbox label="À l'encre invisible" checked={isSecret} onChange={(e) => setSecret(e.target.checked)} />
-      )}
     </Folio>
   )
 }

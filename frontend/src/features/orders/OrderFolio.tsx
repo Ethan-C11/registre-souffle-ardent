@@ -3,7 +3,6 @@ import { Folio } from '@/components/Folio'
 import { Checkbox, Field, Input, Select, Textarea } from '@/components/ui/fields'
 import { RpDateField } from '@/components/ui/RpDateField'
 import { useStatus } from '@/features/auth/api'
-import { useSecretMode } from '@/features/auth/secret-mode'
 import { useItems } from '@/features/inventory/api'
 import { useMembers } from '@/features/members/api'
 import { useParties } from '@/features/parties/api'
@@ -34,7 +33,6 @@ export function OrderFolio({ mode, recurring, onClose }: OrderFolioProps) {
   const suppliers = useParties('suppliers')
   const createOrder = useCreateOrder()
   const saveRecurring = useSaveRecurringOrder()
-  const secret = useSecretMode()
   const myId = useStatus().data?.member?.id
 
   const [type, setType] = useState<TradeType>(recurring?.type ?? 'sale')
@@ -47,14 +45,13 @@ export function OrderFolio({ mode, recurring, onClose }: OrderFolioProps) {
   const [notes, setNotes] = useState(recurring?.notes ?? '')
   const [intervalDays, setIntervalDays] = useState(String(recurring?.intervalDays ?? 7))
   const [active, setActive] = useState(recurring?.active ?? true)
-  const [isSecret, setSecret] = useState(recurring?.isSecret ?? secret.active)
   const [lines, setLines] = useState(() => recurring?.lines.map(draftLine) ?? [draftLine()])
 
   const mutation = mode === 'order' ? createOrder : saveRecurring
   const known = (bringsCoin(type) ? clients.data : suppliers.data) ?? []
 
   function submit() {
-    const common = { type, counterparty, notes, isSecret: isSecret && secret.active, lines: toLines(lines) }
+    const common = { type, counterparty, notes, lines: toLines(lines) }
     if (mode === 'order') {
       createOrder.mutate(
         { ...common, date, handlerId: handlerId ? Number(handlerId) : null, dueDate: dueDate || null },
@@ -162,9 +159,6 @@ export function OrderFolio({ mode, recurring, onClose }: OrderFolioProps) {
       </Field>
       {mode === 'recurring' && (
         <Checkbox label="Commande en vigueur" checked={active} onChange={(e) => setActive(e.target.checked)} />
-      )}
-      {secret.active && (
-        <Checkbox label="À l'encre invisible" checked={isSecret} onChange={(e) => setSecret(e.target.checked)} />
       )}
     </Folio>
   )

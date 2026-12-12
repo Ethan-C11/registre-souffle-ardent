@@ -3,7 +3,6 @@ import { ActionError } from '@/components/ActionError'
 import { ConfirmButton } from '@/components/ConfirmButton'
 import { PageHeader } from '@/components/PageHeader'
 import { QueryView } from '@/components/QueryView'
-import { SecretMark } from '@/components/SecretMark'
 import { Button } from '@/components/ui/Button'
 import { Table } from '@/components/ui/Table'
 import { useCan } from '@/features/auth/api'
@@ -59,7 +58,6 @@ export function RecurringOrdersPage() {
                 <tr key={order.id} className={order.active ? undefined : 'opacity-60'}>
                   <td>
                     {order.label}
-                    {order.isSecret && <SecretMark />}
                     <p className="text-sm text-ink-faded">
                       {TRADE_LABELS[order.type]} · {order.counterparty} ·{' '}
                       {order.lines.map((l) => `${l.quantity} × ${l.item ?? l.label}`).join(', ')}
