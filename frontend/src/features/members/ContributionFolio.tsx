@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Folio } from '@/components/Folio'
-import { Checkbox, Field, Input, Select } from '@/components/ui/fields'
+import { Checkbox, Field, Input, MoneyInput, Select } from '@/components/ui/fields'
 import { useSecretMode } from '@/features/auth/secret-mode'
 import { useItems } from '@/features/inventory/api'
 import { useContribute, type ContributionInput, type Member } from './api'
@@ -45,7 +45,7 @@ export function ContributionFolio({ member, onClose }: { member: Member; onClose
         </Select>
       </Field>
       <Field label="Septims">
-        <Input type="number" min={0} value={gold} onChange={(e) => setGold(e.target.value)} />
+        <MoneyInput value={gold} onChange={(e) => setGold(e.target.value)} />
       </Field>
       <Field label="Marchandise">
         <Select value={itemId} onChange={(e) => setItemId(e.target.value)}>

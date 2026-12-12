@@ -56,7 +56,14 @@ export function AdjustmentFolio({ onClose }: { onClose: () => void }) {
         </Select>
       </Field>
       <Field label={isCoin ? 'Septims' : 'Quantité'}>
-        <Input type="number" min={1} required value={amount} onChange={(e) => setAmount(e.target.value)} />
+        <Input
+          type="number"
+          min={isCoin ? 0.01 : 1}
+          step={isCoin ? 0.01 : 1}
+          required
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
+        />
       </Field>
       <Field label="Motif (recensement, perte, vol…)">
         <Input required value={reason} onChange={(e) => setReason(e.target.value)} />

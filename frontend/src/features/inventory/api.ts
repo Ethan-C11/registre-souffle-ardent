@@ -5,7 +5,7 @@ import { useRegisterMutation } from '@/api/use-register-mutation'
 export type Item = {
   id: number
   name: string
-  category: string
+  categoryId: number | null
   unit: string
   quantity: number
   buyPrice: number
@@ -14,7 +14,10 @@ export type Item = {
   archived: boolean
 }
 
-export type ItemInput = Pick<Item, 'name' | 'category' | 'unit' | 'buyPrice' | 'sellPrice' | 'contributionValue'>
+export type ItemInput = Pick<Item, 'name' | 'categoryId' | 'unit' | 'buyPrice' | 'sellPrice' | 'contributionValue'>
+
+export type Category = { id: number; number: number; name: string }
+export type CategoryInput = { number: number; name: string }
 
 export type Treasury = { gold: number; goods: number }
 
@@ -30,6 +33,10 @@ export function useItems() {
   return useQuery({ queryKey: ['items'], queryFn: ({ signal }) => http.get<Item[]>('/items', signal) })
 }
 
+export function useCategories() {
+  return useQuery({ queryKey: ['categories'], queryFn: ({ signal }) => http.get<Category[]>('/categories', signal) })
+}
+
 export function useTreasury() {
   return useQuery({ queryKey: ['treasury'], queryFn: ({ signal }) => http.get<Treasury>('/treasury', signal) })
 }
@@ -40,8 +47,24 @@ export function useSaveItem() {
   )
 }
 
+export function useClassifyItems() {
+  return useRegisterMutation((input: { itemIds: number[]; categoryId: number | null }) =>
+    http.post('/items/classify', input),
+  )
+}
+
 export function useArchiveItem() {
   return useRegisterMutation((id: number) => http.post(`/items/${id}/archive`))
+}
+
+export function useSaveCategory() {
+  return useRegisterMutation(({ id, ...input }: CategoryInput & { id?: number }) =>
+    id ? http.put(`/categories/${id}`, input) : http.post('/categories', input),
+  )
+}
+
+export function useDeleteCategory() {
+  return useRegisterMutation((id: number) => http.delete(`/categories/${id}`))
 }
 
 export function useAdjust() {

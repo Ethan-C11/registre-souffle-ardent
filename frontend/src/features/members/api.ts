@@ -14,7 +14,14 @@ export type Member = {
   joinedAt: string
   leftAt: string | null
   contribution: number
+  tickets: number
+  weekSales: number
+  sales: number
+  purchases: number
+  lastTicket: string | null
 }
+
+export type Participation = { id: number; name: string; rank: string; contribution: number }
 
 export type MemberInput = {
   name: string
@@ -40,6 +47,13 @@ export type ContributionInput = {
 
 export function useMembers() {
   return useQuery({ queryKey: ['members'], queryFn: ({ signal }) => http.get<Member[]>('/members', signal) })
+}
+
+export function useParticipations() {
+  return useQuery({
+    queryKey: ['participations'],
+    queryFn: ({ signal }) => http.get<Participation[]>('/participations', signal),
+  })
 }
 
 export function useRanks() {

@@ -1,15 +1,19 @@
 import type { Permission } from '@/features/auth/api'
 
 export const PERMISSION_LABELS: Record<Permission, string> = {
-  'inventory.manage': 'Inscrire les marchandises et fixer les prix',
-  'inventory.adjust': 'Corriger les réserves sans contrat',
-  'movements.record': 'Consigner apports et retraits',
-  'members.manage': 'Accueillir et bannir les membres',
-  'ranks.manage': 'Établir les rangs et leurs privilèges',
-  'orders.manage': 'Rédiger et annuler les contrats',
-  'orders.fulfill': 'Honorer les contrats',
-  'suppliers.manage': 'Tenir la liste des fournisseurs',
-  'taxes.manage': 'Tenir la dîme',
+  'register.view': 'Consulter le registre (sans cela : les participations seules)',
+  'inventory.manage': 'Inscrire les marchandises, les prix et les catégories',
+  'inventory.adjust': 'Corriger les réserves sans ticket',
+  'movements.record': 'Consigner entrées et sorties',
+  'members.manage': 'Accueillir et retirer les membres',
+  'ranks.manage': 'Établir les rôles et leurs privilèges',
+  'orders.manage': 'Rédiger et annuler les tickets',
+  'orders.fulfill': 'Honorer les tickets',
+  'suppliers.manage': 'Tenir les listes de clients et de fournisseurs',
+  'expenses.submit': 'Déposer des notes de frais',
+  'expenses.manage': 'Rembourser ou refuser les notes de frais',
+  'salaries.pay': 'Verser les salaires',
+  'taxes.manage': 'Établir le barème et inscrire les taxes',
   'reports.export': 'Tirer les feuillets de la semaine',
   'secret.access': "Lire et écrire à l'encre invisible",
 }

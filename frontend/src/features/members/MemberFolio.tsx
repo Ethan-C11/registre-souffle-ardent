@@ -35,9 +35,9 @@ export function MemberFolio({ member, onClose }: { member: Member | null; onClos
       <Field label="Peuple (Nordique, Khajiit…)">
         <Input value={race} onChange={(e) => setRace(e.target.value)} />
       </Field>
-      <Field label="Rang">
+      <Field label="Rôle">
         <Select required value={rankId} onChange={(e) => setRankId(e.target.value)}>
-          <option value="">Choisir un rang</option>
+          <option value="">Choisir un rôle</option>
           {ranks.data?.map((rank) => (
             <option key={rank.id} value={rank.id}>
               {rank.name}

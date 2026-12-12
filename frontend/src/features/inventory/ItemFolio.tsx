@@ -1,12 +1,16 @@
 import { useState } from 'react'
 import { Folio } from '@/components/Folio'
-import { Field, Input } from '@/components/ui/fields'
-import { useSaveItem, type Item } from './api'
+import { Field, Input, MoneyInput, Select } from '@/components/ui/fields'
+import { roman } from '@/lib/format'
+import { useCategories, useSaveItem, type Item } from './api'
 
-export function ItemFolio({ item, onClose }: { item: Item | null; onClose: () => void }) {
+type ItemFolioProps = { item: Item | null; categoryId: number | null; onClose: () => void }
+
+export function ItemFolio({ item, categoryId, onClose }: ItemFolioProps) {
   const save = useSaveItem()
+  const categories = useCategories()
   const [name, setName] = useState(item?.name ?? '')
-  const [category, setCategory] = useState(item?.category ?? '')
+  const [category, setCategory] = useState(String((item ? item.categoryId : categoryId) ?? ''))
   const [unit, setUnit] = useState(item?.unit ?? '')
   const [buyPrice, setBuyPrice] = useState(String(item?.buyPrice ?? ''))
   const [sellPrice, setSellPrice] = useState(String(item?.sellPrice ?? ''))
@@ -24,7 +28,7 @@ export function ItemFolio({ item, onClose }: { item: Item | null; onClose: () =>
           {
             id: item?.id,
             name,
-            category,
+            categoryId: category ? Number(category) : null,
             unit,
             buyPrice: Number(buyPrice),
             sellPrice: Number(sellPrice),
@@ -37,26 +41,27 @@ export function ItemFolio({ item, onClose }: { item: Item | null; onClose: () =>
       <Field label="Marchandise">
         <Input required value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
-      <Field label="Famille (minerais, herbes, armes…)">
-        <Input value={category} onChange={(e) => setCategory(e.target.value)} />
+      <Field label="Catégorie">
+        <Select value={category} onChange={(e) => setCategory(e.target.value)}>
+          <option value="">Sans catégorie</option>
+          {categories.data?.map((c) => (
+            <option key={c.id} value={c.id}>
+              {roman(c.number)}. {c.name}
+            </option>
+          ))}
+        </Select>
       </Field>
       <Field label="Mesure (lingot, fiole, botte…)">
         <Input value={unit} onChange={(e) => setUnit(e.target.value)} />
       </Field>
       <Field label="Prix d'achat (septims)">
-        <Input type="number" min={0} required value={buyPrice} onChange={(e) => setBuyPrice(e.target.value)} />
+        <MoneyInput required value={buyPrice} onChange={(e) => setBuyPrice(e.target.value)} />
       </Field>
       <Field label="Prix de vente (septims)">
-        <Input type="number" min={0} required value={sellPrice} onChange={(e) => setSellPrice(e.target.value)} />
+        <MoneyInput required value={sellPrice} onChange={(e) => setSellPrice(e.target.value)} />
       </Field>
       <Field label="Valeur de participation au clan">
-        <Input
-          type="number"
-          min={0}
-          required
-          value={contributionValue}
-          onChange={(e) => setContributionValue(e.target.value)}
-        />
+        <MoneyInput required value={contributionValue} onChange={(e) => setContributionValue(e.target.value)} />
       </Field>
     </Folio>
   )

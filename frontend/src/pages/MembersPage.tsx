@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { ActionError } from '@/components/ActionError'
 import { ConfirmButton } from '@/components/ConfirmButton'
 import { PageHeader } from '@/components/PageHeader'
@@ -7,13 +8,15 @@ import { Button } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/fields'
 import { Table } from '@/components/ui/Table'
 import { useCan, useStatus } from '@/features/auth/api'
+import { SalaryFolio } from '@/features/expenses/SalaryFolio'
 import { useDismissMember, useMembers, useReinstateMember, type Member } from '@/features/members/api'
 import { ContributionFolio } from '@/features/members/ContributionFolio'
 import { MemberFolio } from '@/features/members/MemberFolio'
-import { septims } from '@/lib/format'
-import { formatShort } from '@/lib/tamriel-date'
+import { cn } from '@/lib/cn'
+import { amount } from '@/lib/format'
+import { formatLong, formatShort } from '@/lib/tamriel-date'
 
-type Open = { kind: 'member'; member: Member | null } | { kind: 'contribution'; member: Member } | null
+type Open = { kind: 'member'; member: Member | null } | { kind: 'contribution' | 'salary'; member: Member } | null
 
 export function MembersPage() {
   const members = useMembers()
@@ -22,12 +25,13 @@ export function MembersPage() {
   const myId = useStatus().data?.member?.id
   const canManage = useCan('members.manage')
   const canRecord = useCan('movements.record')
+  const canPay = useCan('salaries.pay')
   const [open, setOpen] = useState<Open>(null)
   const [showDeparted, setShowDeparted] = useState(false)
 
   return (
     <>
-      <PageHeader title="La Compagnie" motto="Ceux qui portent nos couleurs, et ce qu'ils ont apporté.">
+      <PageHeader title="La Compagnie" motto="Ceux qui portent nos couleurs, et ce qu'ils ont traité.">
         {canManage && <Button onClick={() => setOpen({ kind: 'member', member: null })}>Accueillir un membre</Button>}
       </PageHeader>
 
@@ -37,6 +41,9 @@ export function MembersPage() {
       {open?.kind === 'contribution' && (
         <ContributionFolio key={open.member.id} member={open.member} onClose={() => setOpen(null)} />
       )}
+      {open?.kind === 'salary' && (
+        <SalaryFolio key={open.member.id} member={open.member} onClose={() => setOpen(null)} />
+      )}
       <ActionError errors={[dismiss.error, reinstate.error]} />
 
       <QueryView query={members}>
@@ -45,10 +52,12 @@ export function MembersPage() {
             <Table>
               <thead>
                 <tr>
-                  <th>Nom</th>
-                  <th>Rang</th>
-                  <th>Entré le</th>
-                  <th>Apport au clan</th>
+                  <th>Employé</th>
+                  <th>Tickets</th>
+                  <th>Ventes de la semaine</th>
+                  <th>Ventes</th>
+                  <th>Achats</th>
+                  <th>Dernier ticket</th>
                   <th />
                 </tr>
               </thead>
@@ -58,19 +67,34 @@ export function MembersPage() {
                   .map((member) => (
                     <tr key={member.id}>
                       <td>
-                        <span className={member.leftAt ? 'line-through' : undefined}>{member.name}</span>
-                        {member.race && <span className="text-ink-faded italic"> · {member.race}</span>}
+                        <Link
+                          to={`/tickets?employe=${member.id}`}
+                          className={cn('underline decoration-dashed underline-offset-4', member.leftAt && 'line-through')}
+                        >
+                          {member.name}
+                        </Link>
+                        <p className="text-sm text-ink-faded italic">
+                          {member.rank}
+                          {member.race && ` · ${member.race}`}
+                        </p>
                         {member.notes && <p className="text-sm text-ink-faded">{member.notes}</p>}
                         {member.leftAt && <p className="text-sm italic">Parti le {formatShort(member.leftAt)}</p>}
                       </td>
-                      <td>{member.rank}</td>
-                      <td className="whitespace-nowrap">{formatShort(member.joinedAt)}</td>
-                      <td className="whitespace-nowrap">{septims(member.contribution)}</td>
+                      <td>{member.tickets}</td>
+                      <td className="whitespace-nowrap">{member.weekSales ? amount(member.weekSales) : '—'}</td>
+                      <td className="whitespace-nowrap">{amount(member.sales)}</td>
+                      <td className="whitespace-nowrap">{amount(member.purchases)}</td>
+                      <td>{member.lastTicket ? formatLong(member.lastTicket) : '—'}</td>
                       <td>
                         <span className="flex flex-wrap justify-end gap-3">
                           {!member.leftAt && canRecord && (
                             <Button variant="link" size="sm" onClick={() => setOpen({ kind: 'contribution', member })}>
                               Apport / retrait
+                            </Button>
+                          )}
+                          {!member.leftAt && canPay && (
+                            <Button variant="link" size="sm" onClick={() => setOpen({ kind: 'salary', member })}>
+                              Salaire
                             </Button>
                           )}
                           {!member.leftAt && canManage && (
@@ -80,7 +104,7 @@ export function MembersPage() {
                               </Button>
                               {member.id !== myId && (
                                 <ConfirmButton
-                                  label="Bannir"
+                                  label="Retirer"
                                   confirm="Rayer du clan ?"
                                   onConfirm={() => dismiss.mutate(member.id)}
                                 />

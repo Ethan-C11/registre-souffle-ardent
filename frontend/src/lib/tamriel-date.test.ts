@@ -3,7 +3,7 @@ import { formatLong, toIsoDate, weekStart, parseDate } from './tamriel-date'
 
 describe('tamriel dates', () => {
   it('writes a date in the fourth era', () => {
-    expect(formatLong('2026-12-12')).toBe('Loredas 12 Soirétoile, 4E 201')
+    expect(formatLong('2026-12-12')).toBe('Loredas 12 Soirétoile, 4E 226')
   })
 
   it('starts weeks on Morndas, Sundas included in the week before', () => {

@@ -17,8 +17,8 @@ export function RanksPage() {
 
   return (
     <>
-      <PageHeader title="Rangs et Privilèges" motto="À chacun selon la confiance du clan.">
-        {canManage && <Button onClick={() => setOpen({ rank: null })}>Nouveau rang</Button>}
+      <PageHeader title="Les Rôles" motto="À chacun selon la confiance du clan.">
+        {canManage && <Button onClick={() => setOpen({ rank: null })}>Nouveau rôle</Button>}
       </PageHeader>
 
       {open && <RankFolio key={open.rank?.id ?? 'new'} rank={open.rank} onClose={() => setOpen(null)} />}
@@ -37,7 +37,7 @@ export function RanksPage() {
                   {rank.permissions.map((permission) => (
                     <li key={permission}>{PERMISSION_LABELS[permission]}</li>
                   ))}
-                  {rank.permissions.length === 0 && <li>Consulter le registre, rien de plus</li>}
+                  {rank.permissions.length === 0 && <li>Consulter les participations, rien de plus</li>}
                 </ul>
                 {canManage && (
                   <div className="flex gap-3">
@@ -45,7 +45,7 @@ export function RanksPage() {
                       Amender
                     </Button>
                     {!rank.isFounder && (
-                      <ConfirmButton label="Abolir" confirm="Abolir ce rang ?" onConfirm={() => remove.mutate(rank.id)} />
+                      <ConfirmButton label="Abolir" confirm="Abolir ce rôle ?" onConfirm={() => remove.mutate(rank.id)} />
                     )}
                   </div>
                 )}

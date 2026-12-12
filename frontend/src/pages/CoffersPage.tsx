@@ -1,33 +1,70 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { ActionError } from '@/components/ActionError'
 import { ConfirmButton } from '@/components/ConfirmButton'
 import { PageHeader } from '@/components/PageHeader'
 import { QueryView } from '@/components/QueryView'
 import { Button } from '@/components/ui/Button'
-import { Checkbox } from '@/components/ui/fields'
+import { Checkbox, Field, Select } from '@/components/ui/fields'
 import { Table } from '@/components/ui/Table'
 import { useCan } from '@/features/auth/api'
 import { AdjustmentFolio } from '@/features/inventory/AdjustmentFolio'
-import { useArchiveItem, useItems, useTreasury, type Item } from '@/features/inventory/api'
+import {
+  useArchiveItem,
+  useCategories,
+  useClassifyItems,
+  useItems,
+  useTreasury,
+  type Item,
+} from '@/features/inventory/api'
+import { CategoryMenu, matchesCategory } from '@/features/inventory/CategoryMenu'
+import { CategoryPanel } from '@/features/inventory/CategoryPanel'
 import { ItemFolio } from '@/features/inventory/ItemFolio'
-import { septims } from '@/lib/format'
+import { amount, roman, septims } from '@/lib/format'
 
-type Open = { kind: 'item'; item: Item | null } | { kind: 'adjustment' } | null
+type Open = { kind: 'item'; item: Item | null } | { kind: 'adjustment' } | { kind: 'categories' } | null
 
 export function CoffersPage() {
   const items = useItems()
+  const categories = useCategories()
   const treasury = useTreasury()
   const archive = useArchiveItem()
+  const classify = useClassifyItems()
   const canManage = useCan('inventory.manage')
   const canAdjust = useCan('inventory.adjust')
   const [open, setOpen] = useState<Open>(null)
   const [showArchived, setShowArchived] = useState(false)
+  const [picked, setPicked] = useState<number[]>([])
+  const [params, setParams] = useSearchParams()
+  const chosen = params.get('categorie') ?? ''
+
+  function choose(next: string) {
+    setPicked([])
+    setParams(next ? { categorie: next } : {}, { replace: true })
+  }
+
+  function file(target: string) {
+    if (!target) return
+    classify.mutate(
+      { itemIds: picked, categoryId: target === 'none' ? null : Number(target) },
+      { onSuccess: () => setPicked([]) },
+    )
+  }
+
+  const categoryName = (id: number | null) => categories.data?.find((c) => c.id === id)?.name
 
   return (
     <>
       <PageHeader title="Les Coffres" motto="Ce que le clan possède, et ce que cela vaut.">
-        <div className="flex gap-2">
-          {canManage && <Button onClick={() => setOpen({ kind: 'item', item: null })}>Nouvelle marchandise</Button>}
+        <div className="flex flex-wrap gap-2">
+          {canManage && (
+            <>
+              <Button onClick={() => setOpen({ kind: 'item', item: null })}>Nouvelle marchandise</Button>
+              <Button variant="quill" onClick={() => setOpen({ kind: 'categories' })}>
+                Gérer les catégories
+              </Button>
+            </>
+          )}
           {canAdjust && (
             <Button variant="quill" onClick={() => setOpen({ kind: 'adjustment' })}>
               Corriger les réserves
@@ -43,67 +80,116 @@ export function CoffersPage() {
         </p>
       )}
 
-      {open?.kind === 'item' && <ItemFolio key={open.item?.id ?? 'new'} item={open.item} onClose={() => setOpen(null)} />}
+      {open?.kind === 'item' && (
+        <ItemFolio
+          key={open.item?.id ?? 'new'}
+          item={open.item}
+          categoryId={chosen && chosen !== 'none' ? Number(chosen) : null}
+          onClose={() => setOpen(null)}
+        />
+      )}
       {open?.kind === 'adjustment' && <AdjustmentFolio onClose={() => setOpen(null)} />}
-      <ActionError errors={[archive.error]} />
+      {open?.kind === 'categories' && <CategoryPanel onClose={() => setOpen(null)} />}
+      <ActionError errors={[archive.error, classify.error]} />
 
-      <QueryView query={items} empty="Les réserves sont vierges : aucune marchandise n'est encore inscrite.">
-        {(all) => (
-          <>
-            <Table>
-              <thead>
-                <tr>
-                  <th>Marchandise</th>
-                  <th>Famille</th>
-                  <th>En réserve</th>
-                  <th>Achat</th>
-                  <th>Vente</th>
-                  <th>Participation</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {all
-                  .filter((item) => showArchived || !item.archived)
-                  .map((item) => (
-                    <tr key={item.id} className={item.archived ? 'line-through opacity-60' : undefined}>
-                      <td>{item.name}</td>
-                      <td className="italic">{item.category}</td>
-                      <td>
-                        {item.quantity} {item.unit}
-                      </td>
-                      <td>{item.buyPrice}</td>
-                      <td>{item.sellPrice}</td>
-                      <td>{item.contributionValue}</td>
-                      <td className="text-right whitespace-nowrap">
-                        {canManage && (
-                          <span className="flex justify-end gap-3">
-                            <Button variant="link" size="sm" onClick={() => setOpen({ kind: 'item', item })}>
-                              Amender
-                            </Button>
-                            <ConfirmButton
-                              label={item.archived ? 'Rétablir' : 'Rayer'}
-                              confirm={item.archived ? 'Rétablir ?' : 'Rayer pour de bon ?'}
-                              onConfirm={() => archive.mutate(item.id)}
-                            />
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-              </tbody>
-            </Table>
-            {all.some((item) => item.archived) && (
-              <div className="mt-3">
-                <Checkbox
-                  label="Montrer les lignes rayées"
-                  checked={showArchived}
-                  onChange={(e) => setShowArchived(e.target.checked)}
-                />
+      <QueryView query={items}>
+        {(all) => {
+          const listed = all.filter((item) => showArchived || !item.archived)
+          const shown = listed.filter((item) => matchesCategory(item, chosen))
+          return (
+            <div className="grid gap-5 lg:grid-cols-[13rem_1fr]">
+              <CategoryMenu categories={categories.data ?? []} items={listed} chosen={chosen} onChoose={choose} />
+              <div className="min-w-0">
+                {canManage && picked.length > 0 && (
+                  <Field label={`Classer les ${picked.length} marchandises cochées dans…`} className="mb-3 max-w-xs">
+                    <Select value="" onChange={(e) => file(e.target.value)}>
+                      <option value="">Choisir une catégorie</option>
+                      {categories.data?.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {roman(c.number)}. {c.name}
+                        </option>
+                      ))}
+                      <option value="none">Sans catégorie</option>
+                    </Select>
+                  </Field>
+                )}
+                {shown.length === 0 ? (
+                  <p className="text-ink-faded italic">Aucune marchandise sous cette rubrique.</p>
+                ) : (
+                  <Table>
+                    <thead>
+                      <tr>
+                        {canManage && <th />}
+                        <th>Marchandise</th>
+                        <th>En réserve</th>
+                        <th>Achat</th>
+                        <th>Vente</th>
+                        <th>Participation</th>
+                        <th />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {shown.map((item) => (
+                        <tr key={item.id} className={item.archived ? 'line-through opacity-60' : undefined}>
+                          {canManage && (
+                            <td>
+                              <input
+                                type="checkbox"
+                                className="size-4 accent-wax"
+                                aria-label={`Cocher ${item.name}`}
+                                checked={picked.includes(item.id)}
+                                onChange={(e) =>
+                                  setPicked(
+                                    e.target.checked ? [...picked, item.id] : picked.filter((id) => id !== item.id),
+                                  )
+                                }
+                              />
+                            </td>
+                          )}
+                          <td>
+                            {item.name}
+                            {chosen === '' && categoryName(item.categoryId) && (
+                              <p className="text-sm text-ink-faded italic">{categoryName(item.categoryId)}</p>
+                            )}
+                          </td>
+                          <td>
+                            {item.quantity} {item.unit}
+                          </td>
+                          <td>{amount(item.buyPrice)}</td>
+                          <td>{amount(item.sellPrice)}</td>
+                          <td>{amount(item.contributionValue)}</td>
+                          <td className="text-right whitespace-nowrap">
+                            {canManage && (
+                              <span className="flex flex-col items-end">
+                                <Button variant="link" size="sm" onClick={() => setOpen({ kind: 'item', item })}>
+                                  Amender
+                                </Button>
+                                <ConfirmButton
+                                  label={item.archived ? 'Rétablir' : 'Rayer'}
+                                  confirm={item.archived ? 'Rétablir ?' : 'Rayer pour de bon ?'}
+                                  onConfirm={() => archive.mutate(item.id)}
+                                />
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </Table>
+                )}
+                {all.some((item) => item.archived) && (
+                  <div className="mt-3">
+                    <Checkbox
+                      label="Montrer les lignes rayées"
+                      checked={showArchived}
+                      onChange={(e) => setShowArchived(e.target.checked)}
+                    />
+                  </div>
+                )}
               </div>
-            )}
-          </>
-        )}
+            </div>
+          )
+        }}
       </QueryView>
     </>
   )

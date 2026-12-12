@@ -6,14 +6,18 @@ import { FoundingGate, LoginGate } from '@/features/auth/GatePage'
 import { SecretModeProvider } from '@/features/auth/secret-mode'
 import { AccessPage } from '@/pages/AccessPage'
 import { ChroniclePage } from '@/pages/ChroniclePage'
+import { ClientsPage } from '@/pages/ClientsPage'
 import { CoffersPage } from '@/pages/CoffersPage'
+import { ExpensesPage } from '@/pages/ExpensesPage'
 import { MembersPage } from '@/pages/MembersPage'
 import { OrdersPage } from '@/pages/OrdersPage'
+import { ParticipationsPage } from '@/pages/ParticipationsPage'
 import { RanksPage } from '@/pages/RanksPage'
 import { RecurringOrdersPage } from '@/pages/RecurringOrdersPage'
 import { ReportPage } from '@/pages/ReportPage'
+import { ScalePage } from '@/pages/ScalePage'
 import { SuppliersPage } from '@/pages/SuppliersPage'
-import { TaxPage } from '@/pages/TaxPage'
+import { WeekPage } from '@/pages/WeekPage'
 
 export function App() {
   const status = useStatus()
@@ -42,15 +46,25 @@ export function App() {
       ) : (
         <Routes>
           <Route element={<RegisterLayout clanName={clanName} member={member} />}>
-            <Route index element={<CoffersPage />} />
-            <Route path="compagnie" element={<MembersPage />} />
-            <Route path="rangs" element={<RanksPage />} />
-            <Route path="contrats" element={<OrdersPage />} />
-            <Route path="engagements" element={<RecurringOrdersPage />} />
-            <Route path="fournisseurs" element={<SuppliersPage />} />
-            <Route path="chroniques" element={<ChroniclePage />} />
-            <Route path="dime" element={<TaxPage />} />
-            <Route path="feuillets" element={<ReportPage />} />
+            {member.permissions.includes('register.view') ? (
+              <>
+                <Route index element={<CoffersPage />} />
+                <Route path="participations" element={<ParticipationsPage />} />
+                <Route path="compagnie" element={<MembersPage />} />
+                <Route path="roles" element={<RanksPage />} />
+                <Route path="tickets" element={<OrdersPage />} />
+                <Route path="commandes" element={<RecurringOrdersPage />} />
+                <Route path="clients" element={<ClientsPage />} />
+                <Route path="fournisseurs" element={<SuppliersPage />} />
+                <Route path="frais" element={<ExpensesPage />} />
+                <Route path="semaine" element={<WeekPage />} />
+                <Route path="bareme" element={<ScalePage />} />
+                <Route path="chroniques" element={<ChroniclePage />} />
+                <Route path="feuillets" element={<ReportPage />} />
+              </>
+            ) : (
+              <Route index element={<ParticipationsPage />} />
+            )}
             <Route path="acces" element={<AccessPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>

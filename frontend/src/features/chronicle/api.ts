@@ -1,7 +1,17 @@
 import { useQuery } from '@tanstack/react-query'
 import { http } from '@/api/http'
 
-export type MovementKind = 'deposit' | 'withdrawal' | 'adjustment' | 'sale' | 'purchase' | 'tax'
+export type MovementKind =
+  | 'deposit'
+  | 'withdrawal'
+  | 'adjustment'
+  | 'sale'
+  | 'purchase'
+  | 'tax'
+  | 'serviceRendered'
+  | 'servicePaid'
+  | 'expense'
+  | 'salary'
 
 export type Movement = {
   id: number
@@ -26,7 +36,11 @@ export const KIND_LABELS: Record<MovementKind, string> = {
   adjustment: 'Correction',
   sale: 'Vente',
   purchase: 'Achat',
-  tax: 'Dîme',
+  tax: 'Taxe',
+  serviceRendered: 'Prestation rendue',
+  servicePaid: 'Prestation payée',
+  expense: 'Note de frais',
+  salary: 'Salaire',
 }
 
 export function useMovements(filters: MovementFilters) {

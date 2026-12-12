@@ -3,6 +3,10 @@ import { http } from '@/api/http'
 import { useRegisterMutation } from '@/api/use-register-mutation'
 
 export type Permission =
+  | 'register.view'
+  | 'expenses.submit'
+  | 'expenses.manage'
+  | 'salaries.pay'
   | 'inventory.manage'
   | 'inventory.adjust'
   | 'movements.record'

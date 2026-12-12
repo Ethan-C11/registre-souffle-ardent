@@ -5,14 +5,17 @@ import { cn } from '@/lib/cn'
 import { Button } from './ui/Button'
 
 const CHAPTERS: { to: string; label: string; needs?: Permission }[] = [
-  { to: '/', label: 'Les Coffres' },
-  { to: '/compagnie', label: 'La Compagnie' },
-  { to: '/rangs', label: 'Rangs' },
-  { to: '/contrats', label: 'Contrats' },
-  { to: '/engagements', label: 'Engagements' },
-  { to: '/fournisseurs', label: 'Fournisseurs' },
-  { to: '/chroniques', label: 'Chroniques' },
-  { to: '/dime', label: 'La Dîme' },
+  { to: '/', label: 'Les Coffres', needs: 'register.view' },
+  { to: '/participations', label: 'Participations' },
+  { to: '/compagnie', label: 'La Compagnie', needs: 'register.view' },
+  { to: '/roles', label: 'Rôles', needs: 'register.view' },
+  { to: '/tickets', label: 'Tickets', needs: 'register.view' },
+  { to: '/commandes', label: 'Commandes récurrentes', needs: 'register.view' },
+  { to: '/clients', label: 'Clients', needs: 'register.view' },
+  { to: '/fournisseurs', label: 'Fournisseurs', needs: 'register.view' },
+  { to: '/frais', label: 'Notes de frais', needs: 'register.view' },
+  { to: '/semaine', label: 'La Semaine', needs: 'register.view' },
+  { to: '/chroniques', label: 'Chroniques', needs: 'register.view' },
   { to: '/feuillets', label: 'Feuillets', needs: 'reports.export' },
 ]
 

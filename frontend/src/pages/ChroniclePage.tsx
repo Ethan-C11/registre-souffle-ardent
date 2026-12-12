@@ -18,7 +18,7 @@ export function ChroniclePage() {
   const movements = useMovements({
     memberId: memberId ? Number(memberId) : undefined,
     itemId: itemId ? Number(itemId) : undefined,
-    byOrder: origin ? origin === 'contrat' : undefined,
+    byOrder: origin ? origin === 'ticket' : undefined,
   })
 
   function filter(name: string, value: string) {
@@ -40,8 +40,8 @@ export function ChroniclePage() {
         <Field label="Origine" className="w-48">
           <Select value={origin ?? ''} onChange={(e) => filter('origine', e.target.value)}>
             <option value="">Toutes</option>
-            <option value="contrat">Par contrat</option>
-            <option value="hors-contrat">Hors contrat</option>
+            <option value="ticket">Par ticket</option>
+            <option value="hors-ticket">Hors ticket</option>
           </Select>
         </Field>
         <Field label="Membre" className="w-48">

@@ -56,15 +56,15 @@ export function ReportScroll({ report }: { report: Report }) {
         )}
       </Section>
 
-      <Section title="Contrats">
-        {report.orders.length === 0 && <p className="italic">Nul contrat cette semaine.</p>}
+      <Section title="Tickets">
+        {report.orders.length === 0 && <p className="italic">Nul ticket cette semaine.</p>}
         <ul>
           {report.orders.map((order) => (
             <li key={order.id} className="border-b border-dotted border-rule py-1">
               N° {entryNumber(order.id)}, {TRADE_LABELS[order.type].toLowerCase()} avec <strong>{order.counterparty}</strong> :{' '}
-              {order.lines.map((l) => `${l.quantity} × ${l.item}`).join(', ')}, pour {septims(order.total)}.{' '}
+              {order.lines.map((l) => `${l.quantity} × ${l.item ?? l.label}`).join(', ')}, pour {septims(order.total)}.{' '}
               <em>
-                {STATUS_LABELS[order.status]}. Rédigé par {order.createdBy}.
+                {STATUS_LABELS[order.status]}. Employé : {order.handler}.
               </em>
             </li>
           ))}
@@ -85,15 +85,21 @@ export function ReportScroll({ report }: { report: Report }) {
       )}
 
       <Section title="Fiscalité">
+        <p>
+          Résultat déclaré de la semaine : {signed(report.official.result)}. Bénéfice imposable :{' '}
+          {septims(report.forecast.profit)}.
+        </p>
         {tax ? (
           <p>
-            Sur une recette de {septims(tax.revenue)}, au taux de {tax.rate} pour cent, la dîme de la semaine s'élève à{' '}
-            <strong>{septims(tax.amount)}</strong>.{' '}
-            {tax.paidAt ? `Acquittée le ${formatLong(tax.paidAt)}.` : 'Elle reste due à la châtellerie.'}
-            {tax.note && <em> {tax.note}</em>}
+            Taille de {septims(tax.taille)} et Agrément de {septims(tax.fee)}
+            {tax.sectorName && ` (${tax.sectorName})`}. Acquitté le {formatLong(tax.paidAt)} :{' '}
+            <strong>{septims(tax.amount)}</strong>.
           </p>
         ) : (
-          <p className="italic">La dîme de cette semaine n'a pas encore été inscrite.</p>
+          <p>
+            Prévision : Taille de {septims(report.forecast.taille)} et Agrément de {septims(report.forecast.fee)}, soit{' '}
+            <strong>{septims(report.forecast.total)}</strong>. <em>Elle reste due à la châtellerie.</em>
+          </p>
         )}
       </Section>
 

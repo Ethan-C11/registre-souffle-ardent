@@ -17,6 +17,11 @@ export function Input({ className, ...rest }: ComponentProps<'input'>) {
   return <input className={cn(control, className)} {...rest} />
 }
 
+/** A sum of septims, to the hundredth. */
+export function MoneyInput(props: ComponentProps<'input'>) {
+  return <Input type="number" min={0} step="0.01" {...props} />
+}
+
 export function Select({ className, ...rest }: ComponentProps<'select'>) {
   return <select className={cn(control, '*:bg-page', className)} {...rest} />
 }

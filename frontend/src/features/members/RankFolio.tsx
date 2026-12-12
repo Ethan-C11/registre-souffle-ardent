@@ -13,14 +13,14 @@ export function RankFolio({ rank, onClose }: { rank: Rank | null; onClose: () =>
 
   return (
     <Folio
-      title={rank ? `Amender le rang « ${rank.name} »` : 'Nouveau rang'}
+      title={rank ? `Amender le rôle « ${rank.name} »` : 'Nouveau rôle'}
       submitLabel="Sceller"
       pending={save.isPending}
       error={save.error}
       onClose={onClose}
       onSubmit={() => save.mutate({ id: rank?.id, name, permissions }, { onSuccess: onClose })}
     >
-      <Field label="Titre du rang" className="sm:col-span-2">
+      <Field label="Titre du rôle" className="sm:col-span-2">
         <Input required value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
       {(Object.keys(PERMISSION_LABELS) as Permission[]).map((permission) => (

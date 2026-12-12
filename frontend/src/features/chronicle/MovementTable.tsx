@@ -23,7 +23,7 @@ export function MovementTable({ movements }: { movements: Movement[] }) {
             <td className="whitespace-nowrap">{formatShort(movement.occurredAt)}</td>
             <td>
               {KIND_LABELS[movement.kind]}
-              {movement.orderId !== null && <span className="text-ink-faded"> (contrat n° {entryNumber(movement.orderId)})</span>}
+              {movement.orderId !== null && <span className="text-ink-faded"> (ticket n° {entryNumber(movement.orderId)})</span>}
               {movement.isSecret && <SecretMark />}
             </td>
             <td>{movement.item && `${signed(movement.quantity)} ${movement.item}`}</td>

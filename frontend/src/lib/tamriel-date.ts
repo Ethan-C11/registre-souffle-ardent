@@ -15,8 +15,8 @@ export const MONTHS = [
 
 const DAYS = ['Sundas', 'Morndas', 'Tirdas', 'Middas', 'Turdas', 'Fredas', 'Loredas'] as const
 
-/** 2026 is written 4E 201. */
-export const ERA_OFFSET = 1825
+/** 2026 is written 4E 226. */
+export const ERA_OFFSET = 1800
 
 /** Reads "2026-12-12" or a full instant as a local date. */
 export function parseDate(value: string): Date {

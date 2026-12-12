@@ -2,23 +2,24 @@ import { useQuery } from '@tanstack/react-query'
 import { http } from '@/api/http'
 import { useRegisterMutation } from '@/api/use-register-mutation'
 
-export type TradeType = 'sale' | 'purchase'
+export type TradeType = 'sale' | 'purchase' | 'serviceRendered' | 'servicePaid'
 export type OrderStatus = 'open' | 'fulfilled' | 'cancelled'
 
-export type LineInput = { itemId: number; quantity: number; unitPrice: number }
-export type Line = LineInput & { item: string }
+export type LineInput = { itemId: number | null; label: string; quantity: number; unitPrice: number }
+export type Line = LineInput & { item: string | null }
 
 export type Order = {
   id: number
   type: TradeType
   status: OrderStatus
   counterparty: string
-  supplierId: number | null
+  date: string
+  handlerId: number
+  handler: string
   notes: string
   dueDate: string | null
   isSecret: boolean
   createdBy: string
-  createdAt: string
   closedBy: string | null
   closedAt: string | null
   recurringLabel: string | null
@@ -29,7 +30,8 @@ export type Order = {
 export type OrderInput = {
   type: TradeType
   counterparty: string
-  supplierId: number | null
+  date: string
+  handlerId: number | null
   notes: string
   dueDate: string | null
   isSecret: boolean
@@ -41,7 +43,6 @@ export type RecurringOrder = {
   label: string
   type: TradeType
   counterparty: string
-  supplierId: number | null
   notes: string
   intervalDays: number
   nextDate: string
@@ -51,7 +52,7 @@ export type RecurringOrder = {
   lines: Line[]
 }
 
-export type RecurringOrderInput = Omit<OrderInput, 'dueDate'> & {
+export type RecurringOrderInput = Pick<OrderInput, 'type' | 'counterparty' | 'notes' | 'isSecret' | 'lines'> & {
   label: string
   intervalDays: number
   nextDate: string
@@ -60,15 +61,49 @@ export type RecurringOrderInput = Omit<OrderInput, 'dueDate'> & {
   seenNextDate?: string
 }
 
-export const TRADE_LABELS: Record<TradeType, string> = { sale: 'Vente', purchase: 'Achat' }
+export type OrderFilters = { clientId?: string; supplierId?: string; handlerId?: string }
+
+export const TRADE_LABELS: Record<TradeType, string> = {
+  sale: 'Vente',
+  purchase: 'Achat',
+  serviceRendered: 'Prestation rendue',
+  servicePaid: 'Prestation payée',
+}
+export const TRADE_HINTS: Record<TradeType, string> = {
+  sale: 'le clan livre et encaisse',
+  purchase: 'le clan paie et reçoit',
+  serviceRendered: 'le clan sert et encaisse',
+  servicePaid: "le clan paie un service",
+}
 export const STATUS_LABELS: Record<OrderStatus, string> = {
   open: 'En cours',
   fulfilled: 'Honoré',
   cancelled: 'Annulé',
 }
 
-export function useOrders() {
-  return useQuery({ queryKey: ['orders'], queryFn: ({ signal }) => http.get<Order[]>('/orders', signal) })
+export function bringsCoin(type: TradeType): boolean {
+  return type === 'sale' || type === 'serviceRendered'
+}
+
+export function movesGoods(type: TradeType): boolean {
+  return type === 'sale' || type === 'purchase'
+}
+
+export function parseTradeType(value: string): TradeType {
+  return value in TRADE_LABELS ? (value as TradeType) : 'sale'
+}
+
+export function useOrders(filters: OrderFilters = {}) {
+  return useQuery({
+    queryKey: ['orders', filters],
+    queryFn: ({ signal }) => {
+      const params = new URLSearchParams()
+      for (const [key, value] of Object.entries(filters)) {
+        if (value) params.set(key, value)
+      }
+      return http.get<Order[]>(`/orders?${params}`, signal)
+    },
+  })
 }
 
 export function useRecurringOrders() {

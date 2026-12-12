@@ -1,6 +1,6 @@
 # Registre du Souffle Ardent
 
-Le registre d'un clan, tenu comme un grimoire de Bordeciel : coffres, compagnie, contrats, chroniques et dîme.
+Le registre d'un clan, tenu comme un grimoire de Bordeciel : coffres, compagnie, tickets, chroniques et taxes.
 
 - `frontend/` : React + TypeScript (Vite, Tailwind, TanStack Query, react-router)
 - `backend/` : API C# (ASP.NET Core 10, Entity Framework Core)
@@ -25,7 +25,7 @@ npm install
 npm run dev
 ```
 
-Au premier lancement, le registre propose de **fonder le clan** : ce premier compte est le chef.
+Au premier lancement, le registre propose de **fonder le clan** : ce premier compte est l'Admin.
 Les tables sont créées et mises à jour au démarrage de l'API.
 
 ## Vérifier
@@ -39,18 +39,24 @@ cd frontend && npm test && npm run build
 
 | Sujet | Règle |
 |---|---|
-| Rangs | Chaque rang porte des privilèges. Nul ne peut accorder un privilège qu'il n'a pas, ni toucher à un rang qui le dépasse. |
+| Rôles | **Admin** peut tout. **Propriétaire** tient les entrées et sorties, les tickets, les notes de frais et les membres. **Membre** ne voit que les participations. L'Admin peut amender ces rôles ou en créer. Nul ne peut accorder un privilège qu'il n'a pas, ni toucher à un rôle qui le dépasse. |
 | Participation | Un apport vaut les septims versés plus la quantité × la valeur de participation au jour de l'apport. Un retrait la diminue. |
-| Contrats | Stocks et coffres ne bougent que lorsqu'un contrat est **honoré**, et ne descendent jamais sous zéro. |
-| Engagements | Rien n'est automatique : « Dresser le contrat » crée le contrat et avance l'échéance. |
-| Dîme | Un pourcentage des **ventes** de la semaine (Morndas à Sundas), arrondi au septim supérieur. Le montant est figé à l'inscription : raturez-la et réinscrivez-la si des ventes suivent. |
-| Encre invisible | Les écrits secrets ne sont lisibles qu'avec le privilège **et** la chandelle approchée. Ils ne comptent ni dans la dîme ni dans les feuillets ordinaires, et sont numérotés à part (S-1, S-2…). |
+| Catégories | Les marchandises se rangent par catégories numérotées en chiffres romains. En rayer une laisse ses marchandises « sans catégorie ». |
+| Tickets | Stocks et coffres ne bougent que lorsqu'un ticket est **honoré**, et ne descendent jamais sous zéro. Un ticket porte sa date (jamais future) : c'est elle qui décide de la semaine où il compte. |
+| Prestations | Un ticket peut porter sur un service rendu ou payé : il ne touche que les coffres. |
+| Clients et fournisseurs | L'autre partie d'un ticket est inscrite d'elle-même parmi les clients (vente, prestation rendue) ou les fournisseurs (achat, prestation payée), avec son historique. |
+| Commandes récurrentes | Rien n'est automatique : « Dresser le ticket » crée le ticket et avance l'échéance. |
+| Notes de frais | Les septims ne sortent des coffres que lorsque la note est remboursée. |
+| Semaine | Du Morndas au Sundas. Résultat = ventes + prestations rendues − achats − notes de frais − salaires − prestations payées. |
+| Taxe | Taille progressive sur le bénéfice de la semaine, par tranches, plus l'Agrément du secteur d'activité. Tranches et secteurs sont définis par l'Admin (« La Semaine », puis « Définir les tranches et les secteurs ») ; aucun n'est prérempli. Une seule inscription par semaine, au montant réellement payé. |
+| Encre invisible | Les écrits secrets ne sont lisibles qu'avec le privilège **et** la chandelle approchée. Ils ne comptent ni dans la taxe ni dans les feuillets ordinaires, et sont numérotés à part (S-1, S-2…). |
 | Coffres | Deux bourses séparées, officielle et secrète, qui ne descendent jamais sous zéro. Une dépense secrète ne puise que dans la bourse secrète. Pour y verser des septims du clan : une correction « retirer » à l'encre ordinaire, puis une correction « ajouter » à l'encre invisible. |
 | Réserves | Les quantités à l'écran sont les vraies, mouvements secrets compris. |
 | Sessions | « Fermer le registre » déconnecte le membre de tous ses appareils. |
 | Essais de connexion | 5 essais ratés par nom et par adresse (50 par nom au total) bloquent ce nom 5 minutes. |
-| Dates | Affichées en calendrier de Tamriel, 2026 valant 4E 201. |
+| Dates | Affichées en calendrier de Tamriel, 2026 valant 4E 226. |
 | Feuillets | « Tirer une copie scellée » ouvre l'impression du navigateur : choisir « Enregistrer au format PDF ». |
+| Septims | Au centième près. |
 
 ## Héberger le registre
 

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { http } from '@/api/http'
 import type { Movement } from '@/features/chronicle/api'
 import type { Order } from '@/features/orders/api'
-import type { TaxRecord } from '@/features/tax/api'
+import type { Forecast, TaxRecord, Totals } from '@/features/week/api'
 
 export type Report = {
   clanName: string
@@ -17,6 +17,8 @@ export type Report = {
   movements: Movement[]
   orders: Order[]
   contributions: { member: string; value: number }[]
+  official: Totals
+  forecast: Forecast
   tax: TaxRecord | null
 }
 
