@@ -10,29 +10,55 @@ public record RankDto(int Id, string Name, IReadOnlyList<string> Permissions, bo
 public record MemberRequest(string Name, string? Race, string? Notes, int RankId, string? Login, string? Password);
 public record MemberDto(
     int Id, string Name, string Race, string Notes, int RankId, string Rank, string? Login,
-    DateTimeOffset JoinedAt, DateTimeOffset? LeftAt, long Contribution);
+    DateTimeOffset JoinedAt, DateTimeOffset? LeftAt, decimal Contribution,
+    int Tickets, decimal WeekSales, decimal Sales, decimal Purchases, DateOnly? LastTicket);
+
+public record ParticipationDto(int Id, string Name, string Rank, decimal Contribution);
 
 public static class MemberEndpoints
 {
     public static void MapMembers(this IEndpointRouteBuilder api)
     {
+        // The only page of the register open to every member: who brought what.
+        api.MapGet("/participations", async (RegistreDbContext db, CurrentMember current) =>
+        {
+            await current.GetAsync();
+            var totals = await ContributionsAsync(db, await current.SeesSecretsAsync());
+            var active = await db.Members.Include(m => m.Rank).Where(m => m.LeftAt == null).ToListAsync();
+            return active
+                .Select(m => new ParticipationDto(m.Id, m.Name, m.Rank.Name, totals.GetValueOrDefault(m.Id)))
+                .OrderByDescending(p => p.Contribution).ThenBy(p => p.Name);
+        });
+
         var members = api.MapGroup("/members");
 
-        members.MapGet("/", async (RegistreDbContext db, CurrentMember current) =>
+        members.MapGet("/", async (RegistreDbContext db, CurrentMember current, Calendar calendar) =>
         {
-            var viewer = await current.GetAsync();
+            var viewer = await current.RequireAsync(Permissions.RegisterView);
             var secrets = await current.SeesSecretsAsync();
             var seesLogins = viewer.Rank.Permissions.Contains(Permissions.MembersManage);
-            var totals = await db.Movements
-                .Where(m => m.MemberId != null && (secrets || !m.IsSecret))
-                .GroupBy(m => m.MemberId!.Value)
-                .Select(g => new { g.Key, Total = g.Sum(m => m.Value) })
-                .ToDictionaryAsync(g => g.Key, g => g.Total);
+            var totals = await ContributionsAsync(db, secrets);
+            var tickets = (await db.Orders.Include(o => o.Lines)
+                    .Where(o => o.Status != OrderStatus.Cancelled && (secrets || !o.IsSecret))
+                    .ToListAsync())
+                .ToLookup(o => o.HandlerId);
+            var monday = Calendar.WeekStartOf(calendar.Today);
             var all = await db.Members.Include(m => m.Rank).OrderBy(m => m.Name).ToListAsync();
 
-            return all.Select(m => new MemberDto(
-                m.Id, m.Name, m.Race, m.Notes, m.RankId, m.Rank.Name, seesLogins ? m.Login : null,
-                m.JoinedAt, m.LeftAt, totals.GetValueOrDefault(m.Id)));
+            return all.Select(m =>
+            {
+                var own = tickets[m.Id].ToList();
+                var done = own.Where(o => o.Status == OrderStatus.Fulfilled).ToList();
+                decimal Sum(IEnumerable<Order> orders) => orders.Sum(o => o.Lines.Sum(l => l.Quantity * l.UnitPrice));
+                return new MemberDto(
+                    m.Id, m.Name, m.Race, m.Notes, m.RankId, m.Rank.Name, seesLogins ? m.Login : null,
+                    m.JoinedAt, m.LeftAt, totals.GetValueOrDefault(m.Id),
+                    own.Count,
+                    Sum(done.Where(o => o.Type.BringsCoin() && o.Date >= monday)),
+                    Sum(done.Where(o => o.Type.BringsCoin())),
+                    Sum(done.Where(o => !o.Type.BringsCoin())),
+                    own.Count == 0 ? null : own.Max(o => o.Date));
+            });
         });
 
         members.MapPost("/", async (MemberRequest request, RegistreDbContext db, CurrentMember current, Ledger ledger) =>
@@ -92,7 +118,7 @@ public static class MemberEndpoints
 
         ranks.MapGet("/", async (RegistreDbContext db, CurrentMember current) =>
         {
-            await current.GetAsync();
+            await current.RequireAsync(Permissions.RegisterView);
             return await db.Ranks.OrderBy(r => r.Id)
                 .Select(r => new RankDto(r.Id, r.Name, r.Permissions, r.IsFounder,
                     db.Members.Count(m => m.RankId == r.Id && m.LeftAt == null)))
@@ -132,6 +158,13 @@ public static class MemberEndpoints
             return Results.NoContent();
         });
     }
+
+    private static Task<Dictionary<int, decimal>> ContributionsAsync(RegistreDbContext db, bool secrets) =>
+        db.Movements
+            .Where(m => m.MemberId != null && (secrets || !m.IsSecret))
+            .GroupBy(m => m.MemberId!.Value)
+            .Select(g => new { g.Key, Total = g.Sum(m => m.Value) })
+            .ToDictionaryAsync(g => g.Key, g => g.Total);
 
     /// <summary>Nobody may act on a rank holding powers they lack themselves.</summary>
     private static void GuardAuthority(Member actor, Rank rank)

@@ -46,7 +46,7 @@ public class Ledger(RegistreDbContext db)
             if (purse + movement.Gold > Check.MaxCoffers) throw RegistreException.Invalid("Les coffres ne peuvent en contenir autant.");
         }
 
-        movement.OccurredAt = DateTimeOffset.UtcNow;
+        if (movement.OccurredAt == default) movement.OccurredAt = DateTimeOffset.UtcNow;
         db.Movements.Add(movement);
     }
 }

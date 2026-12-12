@@ -17,8 +17,13 @@ public class Calendar(IConfiguration configuration)
         "Hautzénith", "Vifazur", "Âtrefeu", "Soufflegivre", "Sombreciel", "Soirétoile",
     ];
 
-    /// <summary>Writes a date the way the register does, 2026 being 4E 201.</summary>
-    public static string Write(DateOnly date) => $"{date.Day} {Months[date.Month - 1]}, 4E {date.Year - 1825}";
+    /// <summary>Writes a date the way the register does, 2026 being 4E 226.</summary>
+    public static string Write(DateOnly date) => $"{date.Day} {Months[date.Month - 1]}, 4E {date.Year - 1800}";
+
+    public DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, _zone).DateTime);
+
+    /// <summary>The instant at which an act dated on that day is written down.</summary>
+    public DateTimeOffset At(DateOnly day) => day == Today ? DateTimeOffset.UtcNow : StartOfDay(day).AddHours(12);
 
     public (DateTimeOffset From, DateTimeOffset To) Week(DateOnly day)
     {

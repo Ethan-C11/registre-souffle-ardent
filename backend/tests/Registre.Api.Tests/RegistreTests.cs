@@ -17,15 +17,15 @@ public class RegistreTests : IAsyncLifetime
     private Task StockAsync(int itemId, int quantity) =>
         Chief.Post("/api/movements/adjustments", new { itemId, quantity, gold = 0, reason = "Recensement" });
 
-    private Task CoinAsync(long gold) =>
+    private Task CoinAsync(decimal gold) =>
         Chief.Post("/api/movements/adjustments", new { quantity = 0, gold, reason = "Recensement" });
 
     private async Task<int> QuantityAsync(int itemId) =>
         (await Chief.Get("/api/items")).EnumerateArray().Single(i => i.Id() == itemId).GetProperty("quantity").GetInt32();
 
-    private async Task<long> CoffersAsync() => (await Chief.Get("/api/treasury")).GetProperty("gold").GetInt64();
+    private async Task<decimal> CoffersAsync() => (await Chief.Get("/api/treasury")).GetProperty("gold").GetDecimal();
 
-    private static object Contract(string type, int itemId, int quantity, long price, bool secret = false) => new
+    private static object Contract(string type, int itemId, int quantity, decimal price, bool secret = false) => new
     {
         type,
         counterparty = "Belethor",
@@ -56,7 +56,7 @@ public class RegistreTests : IAsyncLifetime
         Assert.Equal(2, await QuantityAsync(ware));
         Assert.Equal(100, await CoffersAsync());
         var member = (await Chief.Get("/api/members")).EnumerateArray().Single(m => m.Id() == me);
-        Assert.Equal(100 + 3 * 7 - 7, member.GetProperty("contribution").GetInt64());
+        Assert.Equal(100 + 3 * 7 - 7, member.GetProperty("contribution").GetDecimal());
     }
 
     [Fact]
@@ -92,8 +92,8 @@ public class RegistreTests : IAsyncLifetime
     {
         var ware = await WareAsync("Skouma");
         await StockAsync(ware, 5);
-        var lieutenant = await _clan.EnrolAsync("Brynjolf", "Intendant");
-        var shadow = await _clan.EnrolAsync("Vex", "Chef de clan");
+        var lieutenant = await _clan.EnrolAsync("Brynjolf", "Propriétaire");
+        var shadow = await _clan.EnrolAsync("Vex", "Admin");
 
         var refused = await Chief.PostAsJsonAsync("/api/orders", Contract("sale", ware, 2, 50, secret: true));
         Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
@@ -110,28 +110,9 @@ public class RegistreTests : IAsyncLifetime
         var today = DateTime.Today.ToString("yyyy-MM-dd");
         var open = await Chief.Get($"/api/reports/week?week={today}");
         var hidden = await shadow.Get($"/api/reports/week?week={today}");
-        Assert.Equal(0, open.GetProperty("closingGold").GetInt64());
-        Assert.Equal(100, hidden.GetProperty("closingGold").GetInt64());
-        Assert.Equal(0, (await Chief.Get($"/api/taxes/preview?week={today}")).GetProperty("revenue").GetInt64());
-    }
-
-    [Fact]
-    public async Task The_tithe_is_levied_on_sales_and_paid_from_the_coffers()
-    {
-        var ware = await WareAsync();
-        await StockAsync(ware, 10);
-        await CoinAsync(500);
-        var order = (await Chief.Post("/api/orders", Contract("sale", ware, 3, 35))).Id();
-        await Chief.Post($"/api/orders/{order}/fulfill");
-
-        var today = DateTime.Today.ToString("yyyy-MM-dd");
-        var tax = (await Chief.Post("/api/taxes", new { weekStart = today })).Id();
-        await Chief.Post($"/api/taxes/{tax}/pay");
-
-        // 10 % of 105, rounded up.
-        Assert.Equal(500 + 105 - 11, await CoffersAsync());
-        var report = await Chief.Get($"/api/reports/week?week={today}");
-        Assert.Equal(11, report.GetProperty("tax").GetProperty("amount").GetInt64());
+        Assert.Equal(0, open.GetProperty("closingGold").GetDecimal());
+        Assert.Equal(100, hidden.GetProperty("closingGold").GetDecimal());
+        Assert.Equal(0, (await Chief.Get($"/api/week?start={today}")).GetProperty("totals").GetProperty("sales").GetDecimal());
     }
 
     [Fact]
@@ -189,7 +170,7 @@ public class RegistreTests : IAsyncLifetime
     [Fact]
     public async Task Nobody_rises_above_their_own_rank_and_the_departed_are_shut_out()
     {
-        var recruit = await _clan.EnrolAsync("Faendal", "Recrue");
+        var recruit = await _clan.EnrolAsync("Faendal", "Membre");
         var forbidden = await recruit.PostAsJsonAsync("/api/items", new { name = "Arc" });
         Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
 

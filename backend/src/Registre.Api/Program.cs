@@ -74,7 +74,8 @@ api.MapAuth();
 api.MapMembers();
 api.MapInventory();
 api.MapOrders();
-api.MapSuppliers();
+api.MapParties();
+api.MapExpenses();
 api.MapFiscal();
 
 app.MapFallbackToFile("{*path:regex(^(?!api(/|$)).*$)}", "index.html");

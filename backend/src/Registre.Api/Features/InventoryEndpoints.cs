@@ -4,16 +4,22 @@ using Registre.Api.Data;
 
 namespace Registre.Api.Features;
 
-public record ItemRequest(string Name, string? Category, string? Unit, long BuyPrice, long SellPrice, long ContributionValue);
+public record ItemRequest(
+    string Name, int? CategoryId, string? Unit, decimal BuyPrice, decimal SellPrice, decimal ContributionValue);
 public record ItemDto(
-    int Id, string Name, string Category, string Unit, int Quantity,
-    long BuyPrice, long SellPrice, long ContributionValue, bool Archived);
+    int Id, string Name, int? CategoryId, string Unit, int Quantity,
+    decimal BuyPrice, decimal SellPrice, decimal ContributionValue, bool Archived);
 
-public record MovementRequest(MovementKind Kind, int MemberId, int? ItemId, int Quantity, long Gold, string? Reason, bool IsSecret);
-public record AdjustmentRequest(int? ItemId, int Quantity, long Gold, string? Reason, bool IsSecret);
+public record CategoryRequest(int Number, string Name);
+public record CategoryDto(int Id, int Number, string Name);
+public record ClassifyRequest(List<int> ItemIds, int? CategoryId);
+
+public record MovementRequest(
+    MovementKind Kind, int MemberId, int? ItemId, int Quantity, decimal Gold, string? Reason, bool IsSecret);
+public record AdjustmentRequest(int? ItemId, int Quantity, decimal Gold, string? Reason, bool IsSecret);
 public record MovementDto(
-    int Id, DateTimeOffset OccurredAt, MovementKind Kind, int? ItemId, string? Item, int Quantity, long Gold, long Value,
-    int? MemberId, string? Member, string RecordedBy, int? OrderId, string Reason, bool IsSecret);
+    int Id, DateTimeOffset OccurredAt, MovementKind Kind, int? ItemId, string? Item, int Quantity, decimal Gold,
+    decimal Value, int? MemberId, string? Member, string RecordedBy, int? OrderId, string Reason, bool IsSecret);
 
 public static class InventoryEndpoints
 {
@@ -23,9 +29,9 @@ public static class InventoryEndpoints
 
         items.MapGet("/", async (RegistreDbContext db, CurrentMember current) =>
         {
-            await current.GetAsync();
-            return await db.Items.OrderBy(i => i.Category).ThenBy(i => i.Name)
-                .Select(i => new ItemDto(i.Id, i.Name, i.Category, i.Unit, i.Quantity,
+            await current.RequireAsync(Permissions.RegisterView);
+            return await db.Items.OrderBy(i => i.Name)
+                .Select(i => new ItemDto(i.Id, i.Name, i.CategoryId, i.Unit, i.Quantity,
                     i.BuyPrice, i.SellPrice, i.ContributionValue, i.Archived))
                 .ToListAsync();
         });
@@ -34,7 +40,7 @@ public static class InventoryEndpoints
         {
             await current.RequireAsync(Permissions.InventoryManage);
             var item = new Item { Name = "" };
-            Apply(item, request);
+            await ApplyAsync(db, item, request);
             db.Items.Add(item);
             await db.SaveChangesAsync();
             return new { item.Id };
@@ -44,9 +50,20 @@ public static class InventoryEndpoints
         {
             await current.RequireAsync(Permissions.InventoryManage);
             var item = await db.Items.FindAsync(id) ?? throw RegistreException.NotFound();
-            Apply(item, request);
+            await ApplyAsync(db, item, request);
             await db.SaveChangesAsync();
             return new { item.Id };
+        });
+
+        items.MapPost("/classify", async (ClassifyRequest request, RegistreDbContext db, CurrentMember current) =>
+        {
+            await current.RequireAsync(Permissions.InventoryManage);
+            await CheckCategoryAsync(db, request.CategoryId);
+            var ids = request.ItemIds ?? [];
+            foreach (var item in await db.Items.Where(i => ids.Contains(i.Id)).ToListAsync())
+                item.CategoryId = request.CategoryId;
+            await db.SaveChangesAsync();
+            return Results.NoContent();
         });
 
         items.MapPost("/{id:int}/archive", async (int id, RegistreDbContext db, CurrentMember current, Ledger ledger) =>
@@ -62,9 +79,48 @@ public static class InventoryEndpoints
             });
         });
 
+        var categories = api.MapGroup("/categories");
+
+        categories.MapGet("/", async (RegistreDbContext db, CurrentMember current) =>
+        {
+            await current.RequireAsync(Permissions.RegisterView);
+            return await db.Categories.OrderBy(c => c.Number).ThenBy(c => c.Name)
+                .Select(c => new CategoryDto(c.Id, c.Number, c.Name))
+                .ToListAsync();
+        });
+
+        categories.MapPost("/", async (CategoryRequest request, RegistreDbContext db, CurrentMember current) =>
+        {
+            await current.RequireAsync(Permissions.InventoryManage);
+            var category = new Category { Name = "" };
+            Apply(category, request);
+            db.Categories.Add(category);
+            await db.SaveChangesAsync();
+            return new { category.Id };
+        });
+
+        categories.MapPut("/{id:int}", async (int id, CategoryRequest request, RegistreDbContext db, CurrentMember current) =>
+        {
+            await current.RequireAsync(Permissions.InventoryManage);
+            var category = await db.Categories.FindAsync(id) ?? throw RegistreException.NotFound();
+            Apply(category, request);
+            await db.SaveChangesAsync();
+            return new { category.Id };
+        });
+
+        // The wares of a removed category simply lose their label.
+        categories.MapDelete("/{id:int}", async (int id, RegistreDbContext db, CurrentMember current) =>
+        {
+            await current.RequireAsync(Permissions.InventoryManage);
+            var category = await db.Categories.FindAsync(id) ?? throw RegistreException.NotFound();
+            db.Categories.Remove(category);
+            await db.SaveChangesAsync();
+            return Results.NoContent();
+        });
+
         api.MapGet("/treasury", async (RegistreDbContext db, CurrentMember current) =>
         {
-            await current.GetAsync();
+            await current.RequireAsync(Permissions.RegisterView);
             var secrets = await current.SeesSecretsAsync();
             var gold = await db.Movements.Where(m => secrets || !m.IsSecret).SumAsync(m => m.Gold);
             var goods = await db.Items.SumAsync(i => i.Quantity * i.SellPrice);
@@ -77,7 +133,7 @@ public static class InventoryEndpoints
             DateOnly? week, int? memberId, int? itemId, bool? byOrder,
             RegistreDbContext db, CurrentMember current, Calendar calendar) =>
         {
-            await current.GetAsync();
+            await current.RequireAsync(Permissions.RegisterView);
             var secrets = await current.SeesSecretsAsync();
             var query = db.Movements.Where(m => secrets || !m.IsSecret);
             if (week is { } day)
@@ -101,8 +157,7 @@ public static class InventoryEndpoints
                 throw RegistreException.Invalid("Seuls un apport ou un retrait s'inscrivent ici.");
 
             var gold = Check.Amount(request.Gold, "Septims", Check.MaxGold);
-            var quantity = (int)Check.Amount(request.Quantity, "Quantité", Check.MaxQuantity);
-            if (request.ItemId is null) quantity = 0;
+            var quantity = request.ItemId is null ? 0 : Check.Quantity(request.Quantity);
             if (quantity == 0 && gold == 0) throw RegistreException.Invalid("Rien à inscrire.");
             var sign = request.Kind == MovementKind.Deposit ? 1 : -1;
 
@@ -136,9 +191,10 @@ public static class InventoryEndpoints
             var reason = Check.Text(request.Reason);
             if (reason.Length == 0) throw RegistreException.Invalid("Toute correction doit être justifiée.");
             var quantity = request.ItemId is null ? 0 : request.Quantity;
-            if (Math.Abs((long)quantity) > Check.MaxQuantity || request.Gold is < -Check.MaxGold or > Check.MaxGold)
-                throw RegistreException.Invalid("Nombre hors de mesure.");
-            if (quantity == 0 && request.Gold == 0) throw RegistreException.Invalid("Rien à corriger.");
+            if (quantity is < -Check.MaxQuantity or > Check.MaxQuantity)
+                throw RegistreException.Invalid("Quantité : nombre hors de mesure.");
+            var gold = Math.Sign(request.Gold) * Check.Amount(Math.Abs(request.Gold), "Septims", Check.MaxGold);
+            if (quantity == 0 && gold == 0) throw RegistreException.Invalid("Rien à corriger.");
 
             return await ledger.WriteAsync(async () =>
             {
@@ -148,7 +204,7 @@ public static class InventoryEndpoints
                     RecordedById = actor.Id,
                     ItemId = quantity == 0 ? null : request.ItemId,
                     Quantity = quantity,
-                    Gold = request.Gold,
+                    Gold = gold,
                     Reason = reason,
                     IsSecret = request.IsSecret,
                 });
@@ -161,10 +217,24 @@ public static class InventoryEndpoints
         m.Id, m.OccurredAt, m.Kind, m.ItemId, m.Item!.Name, m.Quantity, m.Gold, m.Value,
         m.MemberId, m.Member!.Name, m.RecordedBy.Name, m.OrderId, m.Reason, m.IsSecret));
 
-    private static void Apply(Item item, ItemRequest request)
+    private static void Apply(Category category, CategoryRequest request)
     {
+        if (request.Number is < 1 or > 3999) throw RegistreException.Invalid("Le numéro va de 1 à 3999.");
+        category.Number = request.Number;
+        category.Name = Check.Name(request.Name, "Nom de la catégorie");
+    }
+
+    private static async Task CheckCategoryAsync(RegistreDbContext db, int? categoryId)
+    {
+        if (categoryId is not null && !await db.Categories.AnyAsync(c => c.Id == categoryId))
+            throw RegistreException.Invalid("Catégorie inconnue.");
+    }
+
+    private static async Task ApplyAsync(RegistreDbContext db, Item item, ItemRequest request)
+    {
+        await CheckCategoryAsync(db, request.CategoryId);
         item.Name = Check.Name(request.Name, "Nom");
-        item.Category = Check.Text(request.Category);
+        item.CategoryId = request.CategoryId;
         item.Unit = Check.Text(request.Unit);
         item.BuyPrice = Check.Amount(request.BuyPrice, "Prix d'achat", Check.MaxPrice);
         item.SellPrice = Check.Amount(request.SellPrice, "Prix de vente", Check.MaxPrice);

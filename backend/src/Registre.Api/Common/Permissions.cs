@@ -2,6 +2,10 @@ namespace Registre.Api.Common;
 
 public static class Permissions
 {
+    public const string RegisterView = "register.view";
+    public const string ExpensesSubmit = "expenses.submit";
+    public const string ExpensesManage = "expenses.manage";
+    public const string SalariesPay = "salaries.pay";
     public const string InventoryManage = "inventory.manage";
     public const string InventoryAdjust = "inventory.adjust";
     public const string MovementsRecord = "movements.record";
@@ -16,6 +20,10 @@ public static class Permissions
 
     public static readonly IReadOnlyList<string> All =
     [
+        RegisterView,
+        ExpensesSubmit,
+        ExpensesManage,
+        SalariesPay,
         InventoryManage,
         InventoryAdjust,
         MovementsRecord,

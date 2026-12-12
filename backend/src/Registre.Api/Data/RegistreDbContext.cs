@@ -11,6 +11,11 @@ public class RegistreDbContext(DbContextOptions<RegistreDbContext> options) : Db
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<RecurringOrder> RecurringOrders => Set<RecurringOrder>();
     public DbSet<Supplier> Suppliers => Set<Supplier>();
+    public DbSet<Client> Clients => Set<Client>();
+    public DbSet<Category> Categories => Set<Category>();
+    public DbSet<ExpenseNote> ExpenseNotes => Set<ExpenseNote>();
+    public DbSet<TaxBracket> TaxBrackets => Set<TaxBracket>();
+    public DbSet<TaxSector> TaxSectors => Set<TaxSector>();
     public DbSet<TaxRecord> TaxRecords => Set<TaxRecord>();
     public DbSet<ClanSettings> Settings => Set<ClanSettings>();
 
@@ -35,11 +40,12 @@ public class RegistreDbContext(DbContextOptions<RegistreDbContext> options) : Db
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
     {
         builder.Properties<Enum>().HaveConversion<string>();
+        builder.Properties<decimal>().HavePrecision(18, 2);
     }
 
     protected override void OnModelCreating(ModelBuilder model)
     {
-        foreach (var type in new[] { typeof(Movement), typeof(Order), typeof(RecurringOrder) })
+        foreach (var type in new[] { typeof(Movement), typeof(Order), typeof(RecurringOrder), typeof(ExpenseNote) })
         {
             model.HasSequence<int>(SecretSequence(type)).StartsAt(SecretNumberBase + 1);
         }
@@ -58,7 +64,16 @@ public class RegistreDbContext(DbContextOptions<RegistreDbContext> options) : Db
         model.Entity<Order>().HasOne(o => o.ClosedBy).WithMany().OnDelete(DeleteBehavior.Restrict);
         model.Entity<Order>().HasOne(o => o.Supplier).WithMany().OnDelete(DeleteBehavior.SetNull);
         model.Entity<Order>().HasOne(o => o.RecurringOrder).WithMany().OnDelete(DeleteBehavior.SetNull);
-        model.Entity<RecurringOrder>().HasOne(o => o.Supplier).WithMany().OnDelete(DeleteBehavior.SetNull);
+        model.Entity<Order>().HasOne(o => o.Client).WithMany().OnDelete(DeleteBehavior.SetNull);
+        model.Entity<Order>().HasOne(o => o.Handler).WithMany().OnDelete(DeleteBehavior.Restrict);
+        model.Entity<Item>().HasOne(i => i.Category).WithMany().OnDelete(DeleteBehavior.SetNull);
+        model.Entity<ExpenseNote>().HasOne(e => e.Member).WithMany().OnDelete(DeleteBehavior.Restrict);
+        model.Entity<ExpenseNote>().HasOne(e => e.DecidedBy).WithMany().OnDelete(DeleteBehavior.Restrict);
+        model.Entity<Category>().HasIndex(c => c.Name).IsUnique();
+        model.Entity<Client>().HasIndex(c => c.Name).IsUnique();
+        model.Entity<Supplier>().HasIndex(c => c.Name).IsUnique();
+        model.Entity<TaxBracket>().HasIndex(b => b.From).IsUnique();
+        model.Entity<TaxSector>().HasIndex(s => s.Name).IsUnique();
 
         model.Entity<Order>().HasMany(o => o.Lines).WithOne().IsRequired().OnDelete(DeleteBehavior.Cascade);
         model.Entity<RecurringOrder>().HasMany(o => o.Lines).WithOne().IsRequired().OnDelete(DeleteBehavior.Cascade);

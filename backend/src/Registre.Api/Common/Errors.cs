@@ -55,14 +55,22 @@ public static class Check
     }
 
     // Bounds keep every total far from overflowing, here and in the browser.
-    public const long MaxGold = 1_000_000_000;
-    public const long MaxPrice = 10_000_000;
+    public const decimal MaxGold = 1_000_000_000;
+    public const decimal MaxPrice = 10_000_000;
     public const int MaxQuantity = 1_000_000;
-    public const long MaxCoffers = 10_000_000_000_000;
+    public const decimal MaxCoffers = 10_000_000_000_000;
 
-    public static long Amount(long value, string field, long max)
+    /// <summary>A sum of septims: never negative, to the hundredth at most.</summary>
+    public static decimal Amount(decimal value, string field, decimal max)
     {
-        if (value < 0 || value > max) throw RegistreException.Invalid($"{field} : nombre hors de mesure.");
+        if (value < 0 || value > max || decimal.Round(value, 2) != value)
+            throw RegistreException.Invalid($"{field} : nombre hors de mesure.");
+        return value;
+    }
+
+    public static int Quantity(int value)
+    {
+        if (value is < 0 or > MaxQuantity) throw RegistreException.Invalid("Quantité : nombre hors de mesure.");
         return value;
     }
 }

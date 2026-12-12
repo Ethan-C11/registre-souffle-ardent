@@ -15,19 +15,18 @@ public static class Seed
         if (founder is null)
         {
             db.Ranks.AddRange(
-                new Rank { Name = "Chef de clan", IsFounder = true, Permissions = [.. Permissions.All] },
+                new Rank { Name = "Admin", IsFounder = true, Permissions = [.. Permissions.All] },
                 new Rank
                 {
-                    Name = "Intendant",
+                    Name = "Propriétaire",
                     Permissions =
                     [
-                        Permissions.InventoryManage, Permissions.InventoryAdjust, Permissions.MovementsRecord,
-                        Permissions.OrdersManage, Permissions.OrdersFulfill, Permissions.SuppliersManage,
-                        Permissions.TaxesManage, Permissions.ReportsExport,
+                        Permissions.RegisterView, Permissions.MovementsRecord, Permissions.MembersManage,
+                        Permissions.OrdersManage, Permissions.OrdersFulfill,
+                        Permissions.ExpensesSubmit, Permissions.ExpensesManage,
                     ],
                 },
-                new Rank { Name = "Compagnon", Permissions = [Permissions.MovementsRecord, Permissions.OrdersManage] },
-                new Rank { Name = "Recrue" });
+                new Rank { Name = "Membre" });
         }
         else
         {

@@ -15,7 +15,7 @@ public class SecurityTests : IAsyncLifetime
     private async Task<int> WareAsync(string name = "Fer") =>
         (await Chief.Post("/api/items", new { name, buyPrice = 3, sellPrice = 9, contributionValue = 7 })).Id();
 
-    private static object Contract(int itemId, int quantity = 1, long price = 10, bool secret = false, object? type = null) => new
+    private static object Contract(int itemId, int quantity = 1, decimal price = 10, bool secret = false, object? type = null) => new
     {
         type = type ?? "sale",
         counterparty = "Belethor",
@@ -23,7 +23,7 @@ public class SecurityTests : IAsyncLifetime
         lines = new[] { new { itemId, quantity, unitPrice = price } },
     };
 
-    private static object Coin(long gold, bool secret = false) => new { quantity = 0, gold, reason = "Recensement", isSecret = secret };
+    private static object Coin(decimal gold, bool secret = false) => new { quantity = 0, gold, reason = "Recensement", isSecret = secret };
 
     private static object Credentials(string login, string password) => new { login, password };
 
@@ -48,7 +48,7 @@ public class SecurityTests : IAsyncLifetime
     public async Task Hidden_entries_leave_no_gap_and_spend_only_hidden_coin()
     {
         var ware = await WareAsync();
-        var shadow = (await _clan.EnrolAsync("Vex", "Chef de clan")).InSecretMode();
+        var shadow = (await _clan.EnrolAsync("Vex", "Admin")).InSecretMode();
 
         var first = (await Chief.Post("/api/orders", Contract(ware))).Id();
         var hidden = (await shadow.Post("/api/orders", Contract(ware, secret: true))).Id();
@@ -58,15 +58,15 @@ public class SecurityTests : IAsyncLifetime
 
         await shadow.Post("/api/movements/adjustments", Coin(100, secret: true));
         Assert.Equal(HttpStatusCode.Conflict, await PostStatusAsync("/api/movements/adjustments", Coin(-50)));
-        Assert.Equal(0, (await Chief.Get("/api/treasury")).GetProperty("gold").GetInt64());
-        Assert.Equal(100, (await shadow.Get("/api/treasury")).GetProperty("gold").GetInt64());
+        Assert.Equal(0, (await Chief.Get("/api/treasury")).GetProperty("gold").GetDecimal());
+        Assert.Equal(100, (await shadow.Get("/api/treasury")).GetProperty("gold").GetDecimal());
     }
 
     [Fact]
     public async Task A_hidden_engagement_keeps_its_name_to_itself()
     {
         var ware = await WareAsync();
-        var shadow = (await _clan.EnrolAsync("Vex", "Chef de clan")).InSecretMode();
+        var shadow = (await _clan.EnrolAsync("Vex", "Admin")).InSecretMode();
         object Engagement(string label, bool secret, string? seen = null) => new
         {
             label,
@@ -106,7 +106,7 @@ public class SecurityTests : IAsyncLifetime
     [Fact]
     public async Task Closing_the_register_ends_every_copy_of_the_session()
     {
-        var first = await _clan.EnrolAsync("Faendal", "Compagnon");
+        var first = await _clan.EnrolAsync("Faendal", "Propriétaire");
         var copy = _clan.Anonymous();
         await copy.Post("/api/auth/login", Credentials("faendal", "motdepasse"));
 
@@ -118,7 +118,7 @@ public class SecurityTests : IAsyncLifetime
     [Fact]
     public async Task Guessing_is_slowed_per_name_without_shutting_out_the_others()
     {
-        await _clan.EnrolAsync("Faendal", "Compagnon");
+        await _clan.EnrolAsync("Faendal", "Propriétaire");
         var guesser = _clan.Anonymous();
         for (var i = 0; i < 5; i++)
         {
