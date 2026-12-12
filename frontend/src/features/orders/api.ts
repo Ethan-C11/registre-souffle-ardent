@@ -45,6 +45,7 @@ export type RecurringOrder = {
   intervalDays: number
   nextDate: string
   active: boolean
+  isOffBook: boolean
   total: number
   lines: Line[]
 }
@@ -54,6 +55,7 @@ export type RecurringOrderInput = Pick<OrderInput, 'type' | 'counterparty' | 'no
   intervalDays: number
   nextDate: string
   active: boolean
+  isOffBook: boolean
   /** The due date the leaf was opened with, to refuse an outdated amendment. */
   seenNextDate?: string
 }
@@ -112,6 +114,10 @@ export function useRecurringOrders() {
 
 export function useCreateOrder() {
   return useRegisterMutation((input: OrderInput) => http.post('/orders', input))
+}
+
+export function useOffBookOrder() {
+  return useRegisterMutation((input: Pick<OrderInput, 'type' | 'lines'>) => http.post('/orders/off-book', input))
 }
 
 export function useFulfillOrder() {

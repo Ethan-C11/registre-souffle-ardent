@@ -49,7 +49,7 @@ cd frontend && npm test && npm run build
 | Notes de frais | Les septims ne sortent des coffres que lorsque la note est remboursée. |
 | Semaine | Du Morndas au Sundas. Résultat = ventes + prestations rendues − achats − notes de frais − salaires − prestations payées. |
 | Taxe | Taille progressive sur le bénéfice de la semaine, par tranches, plus l'Agrément du secteur d'activité. Tranches et secteurs sont définis par l'Admin (« La Semaine », puis « Définir les tranches et les secteurs ») ; aucun n'est prérempli. Une seule inscription par semaine, au montant réellement payé. |
-| Hors registre | L'**Admin** seul peut faire entrer ou sortir septims et marchandises sans rien inscrire : ni ligne, ni auteur, ni date. Seuls les stocks et les coffres changent ; la semaine, les taxes et les participations l'ignorent. |
+| Hors registre | L'**Admin** seul peut faire entrer ou sortir septims et marchandises sans rien inscrire : ni ligne, ni auteur, ni date. Seuls les stocks et les coffres changent ; la semaine, les taxes et les participations l'ignorent. Depuis Les Coffres (septims ou marchandises), depuis un ticket (case « Hors registre », appliqué aussitôt) ou par une commande récurrente hors registre, visible des seuls Admins. |
 | Sessions | « Fermer le registre » déconnecte le membre de tous ses appareils. |
 | Essais de connexion | 5 essais ratés par nom et par adresse (50 par nom au total) bloquent ce nom 5 minutes. |
 | Dates | Affichées en calendrier de Tamriel, 2026 valant 4E 226. |

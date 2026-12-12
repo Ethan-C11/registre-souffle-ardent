@@ -23,7 +23,7 @@ export function CategoryMenu({ categories, items, chosen, onChoose }: CategoryMe
   ]
 
   return (
-    <nav aria-label="Catégories" className="flex flex-col self-start border border-rule">
+    <nav aria-label="Catégories" className="flex flex-wrap self-start border border-rule @min-[50rem]:flex-col">
       {entries.map((entry) => (
         <button
           key={entry.value}
@@ -31,7 +31,7 @@ export function CategoryMenu({ categories, items, chosen, onChoose }: CategoryMe
           aria-pressed={chosen === entry.value}
           onClick={() => onChoose(entry.value)}
           className={cn(
-            'flex justify-between gap-3 border-b border-rule/50 px-3 py-1.5 text-left last:border-b-0 hover:bg-page-deep',
+            'flex grow justify-between gap-3 border-b border-rule/50 px-3 py-1.5 text-left last:border-b-0 hover:bg-page-deep',
             chosen === entry.value && 'bg-page-deep font-bold text-wax',
           )}
         >

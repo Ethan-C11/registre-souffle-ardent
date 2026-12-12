@@ -13,6 +13,7 @@ import {
   TRADE_HINTS,
   TRADE_LABELS,
   useCreateOrder,
+  useOffBookOrder,
   useSaveRecurringOrder,
   type RecurringOrder,
   type TradeType,
@@ -32,27 +33,33 @@ export function OrderFolio({ mode, recurring, onClose }: OrderFolioProps) {
   const clients = useParties('clients')
   const suppliers = useParties('suppliers')
   const createOrder = useCreateOrder()
+  const offBookOrder = useOffBookOrder()
   const saveRecurring = useSaveRecurringOrder()
-  const myId = useStatus().data?.member?.id
+  const me = useStatus().data?.member
 
   const [type, setType] = useState<TradeType>(recurring?.type ?? 'sale')
   const [label, setLabel] = useState(recurring?.label ?? '')
   const [counterparty, setCounterparty] = useState(recurring?.counterparty ?? '')
-  const [handlerId, setHandlerId] = useState(String(myId ?? ''))
+  const [handlerId, setHandlerId] = useState(String(me?.id ?? ''))
   const [date, setDate] = useState(() => toIsoDate(new Date()))
   const [dueDate, setDueDate] = useState('')
   const [nextDate, setNextDate] = useState(() => recurring?.nextDate ?? toIsoDate(new Date()))
   const [notes, setNotes] = useState(recurring?.notes ?? '')
   const [intervalDays, setIntervalDays] = useState(String(recurring?.intervalDays ?? 7))
   const [active, setActive] = useState(recurring?.active ?? true)
+  const [isOffBook, setOffBook] = useState(recurring?.isOffBook ?? false)
   const [lines, setLines] = useState(() => recurring?.lines.map(draftLine) ?? [draftLine()])
 
-  const mutation = mode === 'order' ? createOrder : saveRecurring
+  // A one-off dealing kept off the books has no other side, date or employee: none of it would be stored.
+  const unrecorded = mode === 'order' && isOffBook
+  const mutation = mode === 'recurring' ? saveRecurring : unrecorded ? offBookOrder : createOrder
   const known = (bringsCoin(type) ? clients.data : suppliers.data) ?? []
 
   function submit() {
     const common = { type, counterparty, notes, lines: toLines(lines) }
-    if (mode === 'order') {
+    if (unrecorded) {
+      offBookOrder.mutate({ type, lines: common.lines }, { onSuccess: onClose })
+    } else if (mode === 'order') {
       createOrder.mutate(
         { ...common, date, handlerId: handlerId ? Number(handlerId) : null, dueDate: dueDate || null },
         { onSuccess: onClose },
@@ -67,6 +74,7 @@ export function OrderFolio({ mode, recurring, onClose }: OrderFolioProps) {
           nextDate,
           seenNextDate: recurring?.nextDate,
           active,
+          isOffBook,
         },
         { onSuccess: onClose },
       )
@@ -88,12 +96,24 @@ export function OrderFolio({ mode, recurring, onClose }: OrderFolioProps) {
   return (
     <Folio
       title={title}
-      submitLabel="Sceller"
+      submitLabel={unrecorded ? 'Effectuer' : 'Sceller'}
       pending={mutation.isPending}
       error={mutation.error}
       onSubmit={submit}
       onClose={onClose}
     >
+      {me?.isAdmin && (
+        <div className="sm:col-span-2">
+          <Checkbox label="Hors registre" checked={isOffBook} onChange={(e) => setOffBook(e.target.checked)} />
+          {isOffBook && (
+            <p className="text-sm italic">
+              {mode === 'order'
+                ? "Appliqué aussitôt aux stocks et aux coffres : aucun ticket n'est gardé."
+                : "Seuls les Admins voient cette commande, et l'exécuter ne laisse aucun ticket."}
+            </p>
+          )}
+        </div>
+      )}
       {mode === 'recurring' && (
         <Field label="Intitulé de la commande" className="sm:col-span-2">
           <Input required value={label} onChange={(e) => setLabel(e.target.value)} />
@@ -108,21 +128,23 @@ export function OrderFolio({ mode, recurring, onClose }: OrderFolioProps) {
           ))}
         </Select>
       </Field>
-      <Field label={bringsCoin(type) ? 'Client' : 'Fournisseur'}>
-        <Input
-          required
-          list="known-parties"
-          autoComplete="off"
-          value={counterparty}
-          onChange={(e) => setCounterparty(e.target.value)}
-        />
-        <datalist id="known-parties">
-          {known.map((party) => (
-            <option key={party.id} value={party.name} />
-          ))}
-        </datalist>
-      </Field>
-      {mode === 'order' ? (
+      {!unrecorded && (
+        <Field label={bringsCoin(type) ? 'Client' : 'Fournisseur'}>
+          <Input
+            required
+            list="known-parties"
+            autoComplete="off"
+            value={counterparty}
+            onChange={(e) => setCounterparty(e.target.value)}
+          />
+          <datalist id="known-parties">
+            {known.map((party) => (
+              <option key={party.id} value={party.name} />
+            ))}
+          </datalist>
+        </Field>
+      )}
+      {unrecorded ? null : mode === 'order' ? (
         <>
           <RpDateField label="Date du ticket" value={date} onChange={setDate} />
           <Field label="Employé">
@@ -154,9 +176,11 @@ export function OrderFolio({ mode, recurring, onClose }: OrderFolioProps) {
         </>
       )}
       <LinesEditor type={type} items={items.data ?? []} lines={lines} onChange={setLines} />
-      <Field label="Détails" className="sm:col-span-2">
-        <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} />
-      </Field>
+      {!unrecorded && (
+        <Field label="Détails" className="sm:col-span-2">
+          <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} />
+        </Field>
+      )}
       {mode === 'recurring' && (
         <Checkbox label="Commande en vigueur" checked={active} onChange={(e) => setActive(e.target.checked)} />
       )}

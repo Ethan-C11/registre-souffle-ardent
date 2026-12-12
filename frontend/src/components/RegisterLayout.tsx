@@ -22,8 +22,8 @@ export function RegisterLayout({ clanName, member }: { clanName: string; member:
   const logout = useLogout()
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-4 p-3 sm:p-6 md:flex-row print:max-w-none print:p-0">
-      <aside className="parchment flex shrink-0 flex-col gap-4 p-4 md:w-56 md:self-start print:hidden">
+    <div className="book mx-auto my-3 flex w-[calc(100%-1.5rem)] max-w-[110rem] flex-col gap-3 md:min-h-[calc(100vh-1.5rem)] md:flex-row md:gap-0 print:m-0 print:w-auto print:max-w-none">
+      <aside className="parchment leaf-left flex shrink-0 flex-col gap-4 p-4 md:w-64 md:px-6 md:py-8 print:hidden">
         <div className="text-center">
           <p className="font-title text-xl">{clanName}</p>
           <p className="text-sm text-ink-faded italic">
@@ -51,7 +51,7 @@ export function RegisterLayout({ clanName, member }: { clanName: string; member:
           </Button>
         </div>
       </aside>
-      <main className="parchment min-w-0 flex-1 p-4 sm:p-8 print:p-0">
+      <main className="parchment leaf-right @container min-w-0 flex-1 p-4 sm:p-8 md:px-12 md:py-10 print:p-0">
         <Outlet />
       </main>
     </div>

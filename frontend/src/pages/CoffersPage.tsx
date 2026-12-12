@@ -105,7 +105,7 @@ export function CoffersPage() {
           const listed = all.filter((item) => showArchived || !item.archived)
           const shown = listed.filter((item) => matchesCategory(item, chosen))
           return (
-            <div className="grid gap-5 lg:grid-cols-[13rem_1fr]">
+            <div className="grid gap-5 @min-[50rem]:grid-cols-[13rem_1fr]">
               <CategoryMenu categories={categories.data ?? []} items={listed} chosen={chosen} onChoose={choose} />
               <div className="min-w-0">
                 {canManage && picked.length > 0 && (

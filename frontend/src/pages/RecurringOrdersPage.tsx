@@ -58,6 +58,7 @@ export function RecurringOrdersPage() {
                 <tr key={order.id} className={order.active ? undefined : 'opacity-60'}>
                   <td>
                     {order.label}
+                    {order.isOffBook && <span className="ml-2 text-sm text-wax italic">hors registre</span>}
                     <p className="text-sm text-ink-faded">
                       {TRADE_LABELS[order.type]} · {order.counterparty} ·{' '}
                       {order.lines.map((l) => `${l.quantity} × ${l.item ?? l.label}`).join(', ')}
@@ -76,8 +77,8 @@ export function RecurringOrdersPage() {
                       <span className="flex flex-wrap justify-end gap-3">
                         {order.active && (
                           <ConfirmButton
-                            label="Dresser le ticket"
-                            confirm="Dresser maintenant ?"
+                            label={order.isOffBook ? 'Exécuter hors registre' : 'Dresser le ticket'}
+                            confirm={order.isOffBook ? 'Exécuter maintenant ?' : 'Dresser maintenant ?'}
                             disabled={generate.isPending}
                             onConfirm={() => generate.mutate(order.id)}
                           />

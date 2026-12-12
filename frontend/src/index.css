@@ -53,9 +53,58 @@
     0 18px 40px rgb(0 0 0 / 0.6);
 }
 
+/* The register lies open: a leather binding, the index on the left leaf and the entries on the right one. */
+.book {
+  padding: 0.75rem;
+  border-radius: 0.75rem;
+  background: linear-gradient(135deg, #5c2a1a, #35150d 55%, #4a2014);
+  box-shadow:
+    inset 0 0 0 1px rgb(0 0 0 / 0.5),
+    inset 0 0 0 4px rgb(214 170 92 / 0.35),
+    0 25px 60px rgb(0 0 0 / 0.7);
+}
+
+@media (min-width: 48rem) {
+  .book {
+    padding: 1.25rem 1.5rem;
+  }
+
+  /* Each leaf sinks into the gutter and shows the edges of the pages stacked beneath. */
+  .parchment.leaf-left {
+    border-radius: 0.5rem 0 0 0.5rem;
+    border-right: 1px solid rgb(60 35 10 / 0.6);
+    box-shadow:
+      inset -34px 0 34px -22px rgb(60 35 10 / 0.6),
+      -2px 1px 0 var(--color-page-deep),
+      -3px 1px 0 var(--color-rule),
+      -5px 2px 0 var(--color-page-deep),
+      -6px 2px 0 var(--color-rule);
+  }
+
+  .parchment.leaf-right {
+    border-radius: 0 0.5rem 0.5rem 0;
+    box-shadow:
+      inset 44px 0 44px -28px rgb(60 35 10 / 0.6),
+      2px 1px 0 var(--color-page-deep),
+      3px 1px 0 var(--color-rule),
+      5px 2px 0 var(--color-page-deep),
+      6px 2px 0 var(--color-rule);
+  }
+}
+
 @media print {
   body {
     background: none;
+  }
+
+  .book {
+    padding: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .parchment.leaf-right {
+    box-shadow: none;
   }
 
   .parchment {
