@@ -1,12 +1,5 @@
 namespace Registre.Api.Data;
 
-/// <summary>An entry that may be hidden. Hidden ones are numbered apart so public numbers show no gap.</summary>
-public interface ISecretable
-{
-    int Id { get; }
-    bool IsSecret { get; }
-}
-
 public class Rank
 {
     public int Id { get; set; }
@@ -67,7 +60,7 @@ public enum MovementKind
 }
 
 /// <summary>One line of the ledger. Quantity, Gold and Value are signed from the clan's point of view.</summary>
-public class Movement : ISecretable
+public class Movement
 {
     public int Id { get; set; }
     public DateTimeOffset OccurredAt { get; set; }
@@ -84,7 +77,6 @@ public class Movement : ISecretable
     public int? OrderId { get; set; }
     public Order? Order { get; set; }
     public string Reason { get; set; } = "";
-    public bool IsSecret { get; set; }
 }
 
 public enum TradeType
@@ -109,7 +101,7 @@ public enum OrderStatus
     Cancelled,
 }
 
-public class Order : ISecretable
+public class Order
 {
     public int Id { get; set; }
     public TradeType Type { get; set; }
@@ -126,7 +118,6 @@ public class Order : ISecretable
     public Member Handler { get; set; } = null!;
     public string Notes { get; set; } = "";
     public DateOnly? DueDate { get; set; }
-    public bool IsSecret { get; set; }
     public int CreatedById { get; set; }
     public Member CreatedBy { get; set; } = null!;
     public DateTimeOffset CreatedAt { get; set; }
@@ -149,7 +140,7 @@ public class OrderLine
     public decimal UnitPrice { get; set; }
 }
 
-public class RecurringOrder : ISecretable
+public class RecurringOrder
 {
     public int Id { get; set; }
     public required string Label { get; set; }
@@ -159,7 +150,6 @@ public class RecurringOrder : ISecretable
     public int IntervalDays { get; set; }
     public DateOnly NextDate { get; set; }
     public bool Active { get; set; } = true;
-    public bool IsSecret { get; set; }
     public List<RecurringOrderLine> Lines { get; set; } = [];
 }
 
@@ -180,8 +170,6 @@ public class Client
     public required string Name { get; set; }
     public string Location { get; set; } = "";
     public string Notes { get; set; } = "";
-    /// <summary>Known only through hidden tickets so far.</summary>
-    public bool IsSecret { get; set; }
 }
 
 public class Supplier
@@ -190,7 +178,6 @@ public class Supplier
     public required string Name { get; set; }
     public string Location { get; set; } = "";
     public string Notes { get; set; } = "";
-    public bool IsSecret { get; set; }
     public List<SupplierProduct> Products { get; set; } = [];
 }
 
@@ -210,7 +197,7 @@ public enum ExpenseStatus
 }
 
 /// <summary>Coin a member advanced for the clan and asks to be given back.</summary>
-public class ExpenseNote : ISecretable
+public class ExpenseNote
 {
     public int Id { get; set; }
     public int MemberId { get; set; }
@@ -219,7 +206,6 @@ public class ExpenseNote : ISecretable
     public decimal Amount { get; set; }
     public string Reason { get; set; } = "";
     public ExpenseStatus Status { get; set; }
-    public bool IsSecret { get; set; }
     public int? DecidedById { get; set; }
     public Member? DecidedBy { get; set; }
     public DateTimeOffset? DecidedAt { get; set; }
@@ -259,4 +245,6 @@ public class ClanSettings
     public int Id { get; set; }
     public string ClanName { get; set; } = "Le Souffle Ardent";
     public int? SectorId { get; set; }
+    /// <summary>Net coin of the unrecorded dealings: a bare sum, with no line, author or date.</summary>
+    public decimal OffBookGold { get; set; }
 }

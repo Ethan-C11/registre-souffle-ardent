@@ -7,19 +7,19 @@ namespace Registre.Api.Features;
 public record LineRequest(int? ItemId, string? Label, int Quantity, decimal UnitPrice);
 public record OrderRequest(
     TradeType Type, string Counterparty, DateOnly? Date, int? HandlerId, string? Notes, DateOnly? DueDate,
-    bool IsSecret, List<LineRequest> Lines);
+    List<LineRequest> Lines);
 public record RecurringOrderRequest(
     string Label, TradeType Type, string Counterparty, string? Notes, int IntervalDays,
-    DateOnly NextDate, bool Active, bool IsSecret, List<LineRequest> Lines, DateOnly? SeenNextDate = null);
+    DateOnly NextDate, bool Active, List<LineRequest> Lines, DateOnly? SeenNextDate = null);
 
 public record LineDto(int? ItemId, string Label, string? Item, int Quantity, decimal UnitPrice);
 public record OrderDto(
     int Id, TradeType Type, OrderStatus Status, string Counterparty, DateOnly Date, int HandlerId, string Handler,
-    string Notes, DateOnly? DueDate, bool IsSecret, string CreatedBy, string? ClosedBy, DateTimeOffset? ClosedAt,
+    string Notes, DateOnly? DueDate, string CreatedBy, string? ClosedBy, DateTimeOffset? ClosedAt,
     int? RecurringOrderId, string? RecurringLabel, decimal Total, IReadOnlyList<LineDto> Lines);
 public record RecurringOrderDto(
     int Id, string Label, TradeType Type, string Counterparty, string Notes, int IntervalDays,
-    DateOnly NextDate, bool Active, bool IsSecret, decimal Total, IReadOnlyList<LineDto> Lines);
+    DateOnly NextDate, bool Active, decimal Total, IReadOnlyList<LineDto> Lines);
 
 public static class OrderEndpoints
 {
@@ -31,8 +31,7 @@ public static class OrderEndpoints
             int? clientId, int? supplierId, int? handlerId, RegistreDbContext db, CurrentMember current) =>
         {
             await current.RequireAsync(Permissions.RegisterView);
-            var secrets = await current.SeesSecretsAsync();
-            var visible = WithDetails(db.Orders).Where(o => secrets || !o.IsSecret);
+            var visible = WithDetails(db.Orders);
             if (clientId is not null) visible = visible.Where(o => o.ClientId == clientId);
             if (supplierId is not null) visible = visible.Where(o => o.SupplierId == supplierId);
             if (handlerId is not null) visible = visible.Where(o => o.HandlerId == handlerId);
@@ -44,14 +43,13 @@ public static class OrderEndpoints
                 .ToListAsync();
             return open.Concat(closed)
                 .OrderByDescending(o => o.Date).ThenByDescending(o => o.Id)
-                .Select(o => ToDto(o, secrets));
+                .Select(ToDto);
         });
 
         orders.MapPost("/", async (
             OrderRequest request, RegistreDbContext db, CurrentMember current, Ledger ledger, Calendar calendar) =>
         {
             var actor = await current.RequireAsync(Permissions.OrdersManage);
-            await current.GuardSecretAsync(request.IsSecret);
             var date = Calendar.Check(request.Date ?? calendar.Today);
             if (date > calendar.Today) throw RegistreException.Invalid("Un ticket ne peut être daté de demain.");
 
@@ -69,7 +67,6 @@ public static class OrderEndpoints
                     HandlerId = handlerId,
                     Notes = Check.Text(request.Notes),
                     DueDate = request.DueDate,
-                    IsSecret = request.IsSecret,
                     CreatedById = actor.Id,
                     CreatedAt = DateTimeOffset.UtcNow,
                     Lines = (await CheckLinesAsync(db, request.Type, request.Lines))
@@ -90,10 +87,9 @@ public static class OrderEndpoints
             int id, RegistreDbContext db, CurrentMember current, Ledger ledger, Calendar calendar) =>
         {
             var actor = await current.RequireAsync(Permissions.OrdersFulfill);
-            var secrets = await current.SeesSecretsAsync();
             return await ledger.WriteAsync(async () =>
             {
-                var order = await OpenOrderAsync(db, id, secrets);
+                var order = await OpenOrderAsync(db, id);
                 var sign = order.Type.BringsCoin() ? 1 : -1;
                 var occurredAt = calendar.At(order.Date);
 
@@ -115,7 +111,6 @@ public static class OrderEndpoints
                         OrderId = order.Id,
                         RecordedById = actor.Id,
                         Reason = line.ItemId is null ? $"{order.Counterparty} : {line.Label}" : order.Counterparty,
-                        IsSecret = order.IsSecret,
                         OccurredAt = occurredAt,
                     });
                 }
@@ -128,10 +123,9 @@ public static class OrderEndpoints
         orders.MapPost("/{id:int}/cancel", async (int id, RegistreDbContext db, CurrentMember current, Ledger ledger) =>
         {
             var actor = await current.RequireAsync(Permissions.OrdersManage);
-            var secrets = await current.SeesSecretsAsync();
             return await ledger.WriteAsync(async () =>
             {
-                Close(await OpenOrderAsync(db, id, secrets), OrderStatus.Cancelled, actor);
+                Close(await OpenOrderAsync(db, id), OrderStatus.Cancelled, actor);
                 return Results.NoContent();
             });
         });
@@ -141,13 +135,11 @@ public static class OrderEndpoints
         recurring.MapGet("/", async (RegistreDbContext db, CurrentMember current) =>
         {
             await current.RequireAsync(Permissions.RegisterView);
-            var secrets = await current.SeesSecretsAsync();
             var found = await db.RecurringOrders.Include(o => o.Lines).ThenInclude(l => l.Item)
-                .Where(o => secrets || !o.IsSecret)
                 .OrderByDescending(o => o.Active).ThenBy(o => o.NextDate)
                 .ToListAsync();
             return found.Select(o => new RecurringOrderDto(
-                o.Id, o.Label, o.Type, o.Counterparty, o.Notes, o.IntervalDays, o.NextDate, o.Active, o.IsSecret,
+                o.Id, o.Label, o.Type, o.Counterparty, o.Notes, o.IntervalDays, o.NextDate, o.Active,
                 o.Lines.Sum(l => l.Quantity * l.UnitPrice),
                 o.Lines.Select(l => new LineDto(l.ItemId, l.Label, l.Item?.Name, l.Quantity, l.UnitPrice)).ToList()));
         });
@@ -156,7 +148,7 @@ public static class OrderEndpoints
         {
             await current.RequireAsync(Permissions.OrdersManage);
             var order = new RecurringOrder { Label = "", Counterparty = "" };
-            await ApplyAsync(db, current, order, request);
+            await ApplyAsync(db, order, request);
             db.RecurringOrders.Add(order);
             await db.SaveChangesAsync();
             return new { order.Id };
@@ -166,14 +158,13 @@ public static class OrderEndpoints
             int id, RecurringOrderRequest request, RegistreDbContext db, CurrentMember current, Ledger ledger) =>
         {
             await current.RequireAsync(Permissions.OrdersManage);
-            var secrets = await current.SeesSecretsAsync();
             return await ledger.WriteAsync(async () =>
             {
-                var order = await LoadRecurringAsync(db, id, secrets);
+                var order = await LoadRecurringAsync(db, id);
                 // A leaf opened before a ticket was drawn up would otherwise bring its date back.
                 if (request.SeenNextDate != order.NextDate)
                     throw RegistreException.Conflict("L'échéance a changé entre-temps : refermez ce feuillet et rouvrez-le.");
-                await ApplyAsync(db, current, order, request);
+                await ApplyAsync(db, order, request);
                 return new { order.Id };
             });
         });
@@ -181,7 +172,7 @@ public static class OrderEndpoints
         recurring.MapDelete("/{id:int}", async (int id, RegistreDbContext db, CurrentMember current) =>
         {
             await current.RequireAsync(Permissions.OrdersManage);
-            db.RecurringOrders.Remove(await LoadRecurringAsync(db, id, await current.SeesSecretsAsync()));
+            db.RecurringOrders.Remove(await LoadRecurringAsync(db, id));
             await db.SaveChangesAsync();
             return Results.NoContent();
         });
@@ -191,10 +182,9 @@ public static class OrderEndpoints
             int id, RegistreDbContext db, CurrentMember current, Ledger ledger, Calendar calendar) =>
         {
             var actor = await current.RequireAsync(Permissions.OrdersManage);
-            var secrets = await current.SeesSecretsAsync();
             return await ledger.WriteAsync(async () =>
             {
-                var template = await LoadRecurringAsync(db, id, secrets);
+                var template = await LoadRecurringAsync(db, id);
                 if (!template.Active) throw RegistreException.Conflict("Cette commande récurrente est suspendue.");
 
                 var order = new Order
@@ -205,7 +195,6 @@ public static class OrderEndpoints
                     HandlerId = actor.Id,
                     Notes = template.Notes,
                     DueDate = template.NextDate,
-                    IsSecret = template.IsSecret,
                     CreatedById = actor.Id,
                     CreatedAt = DateTimeOffset.UtcNow,
                     RecurringOrderId = template.Id,
@@ -232,15 +221,11 @@ public static class OrderEndpoints
         .Include(o => o.ClosedBy)
         .Include(o => o.RecurringOrder);
 
-    public static OrderDto ToDto(Order o, bool secrets)
-    {
-        var template = o.RecurringOrder is { IsSecret: true } && !secrets ? null : o.RecurringOrder;
-        return new(
-            o.Id, o.Type, o.Status, o.Counterparty, o.Date, o.HandlerId, o.Handler.Name, o.Notes, o.DueDate, o.IsSecret,
-            o.CreatedBy.Name, o.ClosedBy?.Name, o.ClosedAt, template?.Id, template?.Label,
+    public static OrderDto ToDto(Order o) => new(
+            o.Id, o.Type, o.Status, o.Counterparty, o.Date, o.HandlerId, o.Handler.Name, o.Notes, o.DueDate,
+            o.CreatedBy.Name, o.ClosedBy?.Name, o.ClosedAt, o.RecurringOrder?.Id, o.RecurringOrder?.Label,
             o.Lines.Sum(l => l.Quantity * l.UnitPrice),
             o.Lines.Select(l => new LineDto(l.ItemId, l.Label, l.Item?.Name, l.Quantity, l.UnitPrice)).ToList());
-    }
 
     private static void Close(Order order, OrderStatus status, Member actor)
     {
@@ -249,18 +234,18 @@ public static class OrderEndpoints
         order.ClosedAt = DateTimeOffset.UtcNow;
     }
 
-    private static async Task<Order> OpenOrderAsync(RegistreDbContext db, int id, bool secrets)
+    private static async Task<Order> OpenOrderAsync(RegistreDbContext db, int id)
     {
         var order = await db.Orders.Include(o => o.Lines)
-            .SingleOrDefaultAsync(o => o.Id == id && (secrets || !o.IsSecret))
+            .SingleOrDefaultAsync(o => o.Id == id)
             ?? throw RegistreException.NotFound();
         if (order.Status != OrderStatus.Open) throw RegistreException.Conflict("Ce ticket est déjà clos.");
         return order;
     }
 
-    private static async Task<RecurringOrder> LoadRecurringAsync(RegistreDbContext db, int id, bool secrets) =>
+    private static async Task<RecurringOrder> LoadRecurringAsync(RegistreDbContext db, int id) =>
         await db.RecurringOrders.Include(o => o.Lines)
-            .SingleOrDefaultAsync(o => o.Id == id && (secrets || !o.IsSecret))
+            .SingleOrDefaultAsync(o => o.Id == id)
         ?? throw RegistreException.NotFound();
 
     /// <summary>Sales and purchases name wares; services are described in words.</summary>
@@ -288,10 +273,8 @@ public static class OrderEndpoints
         return result;
     }
 
-    private static async Task ApplyAsync(
-        RegistreDbContext db, CurrentMember current, RecurringOrder order, RecurringOrderRequest request)
+    private static async Task ApplyAsync(RegistreDbContext db, RecurringOrder order, RecurringOrderRequest request)
     {
-        await current.GuardSecretAsync(request.IsSecret);
         if (request.IntervalDays is < 1 or > 365) throw RegistreException.Invalid("La cadence va de 1 à 365 jours.");
 
         order.Label = Check.Name(request.Label, "Intitulé");
@@ -301,7 +284,6 @@ public static class OrderEndpoints
         order.IntervalDays = request.IntervalDays;
         order.NextDate = Calendar.Check(request.NextDate);
         order.Active = request.Active;
-        order.IsSecret = request.IsSecret;
         order.Lines = (await CheckLinesAsync(db, request.Type, request.Lines))
             .Select(l => new RecurringOrderLine
             {

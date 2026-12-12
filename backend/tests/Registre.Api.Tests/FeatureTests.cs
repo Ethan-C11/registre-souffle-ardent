@@ -22,11 +22,11 @@ public class FeatureTests : IAsyncLifetime
     }
 
     private async Task<int> TicketAsync(
-        string type, object line, string party = "Belethor", string? date = null, HttpClient? by = null, bool secret = false)
+        string type, object line, string party = "Belethor", string? date = null, HttpClient? by = null)
     {
         var client = by ?? Chief;
         var id = (await client.Post("/api/orders",
-            new { type, counterparty = party, date, isSecret = secret, lines = new[] { line } })).Id();
+            new { type, counterparty = party, date, lines = new[] { line } })).Id();
         await client.Post($"/api/orders/{id}/fulfill");
         return id;
     }
@@ -86,11 +86,6 @@ public class FeatureTests : IAsyncLifetime
         var tomorrow = await Chief.PostAsJsonAsync("/api/orders",
             new { type = "sale", counterparty = "X", date = Day(1), lines = new[] { Ware(ware, 1, 1) } });
         Assert.Equal(HttpStatusCode.BadRequest, tomorrow.StatusCode);
-
-        var shadow = (await _clan.EnrolAsync("Vex", "Admin")).InSecretMode();
-        await TicketAsync("sale", Ware(ware, 1, 50), party: "Un ami", by: shadow, secret: true);
-        Assert.Single((await Chief.Get("/api/clients")).EnumerateArray());
-        Assert.Equal(2, (await shadow.Get("/api/clients")).GetArrayLength());
     }
 
     [Fact]

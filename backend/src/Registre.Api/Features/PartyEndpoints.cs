@@ -15,26 +15,19 @@ public record PartyDto(
 
 public static class Parties
 {
-    /// <summary>
-    /// Files the other side of a ticket among the clients or the suppliers. A name met only in hidden tickets
-    /// stays hidden until an open one mentions it.
-    /// </summary>
+    /// <summary>Files the other side of a ticket among the clients or the suppliers.</summary>
     public static async Task AttachAsync(RegistreDbContext db, Order order)
     {
         var lowered = order.Counterparty.ToLower();
         if (order.Type.BringsCoin())
         {
-            var client = await db.Clients.FirstOrDefaultAsync(c => c.Name.ToLower() == lowered)
-                ?? db.Clients.Add(new Client { Name = order.Counterparty, IsSecret = order.IsSecret }).Entity;
-            client.IsSecret &= order.IsSecret;
-            order.Client = client;
+            order.Client = await db.Clients.FirstOrDefaultAsync(c => c.Name.ToLower() == lowered)
+                ?? db.Clients.Add(new Client { Name = order.Counterparty }).Entity;
         }
         else
         {
-            var supplier = await db.Suppliers.FirstOrDefaultAsync(s => s.Name.ToLower() == lowered)
-                ?? db.Suppliers.Add(new Supplier { Name = order.Counterparty, IsSecret = order.IsSecret }).Entity;
-            supplier.IsSecret &= order.IsSecret;
-            order.Supplier = supplier;
+            order.Supplier = await db.Suppliers.FirstOrDefaultAsync(s => s.Name.ToLower() == lowered)
+                ?? db.Suppliers.Add(new Supplier { Name = order.Counterparty }).Entity;
         }
     }
 }
@@ -50,11 +43,9 @@ public static class PartyEndpoints
         suppliers.MapGet("/", async (RegistreDbContext db, CurrentMember current) =>
         {
             await current.RequireAsync(Permissions.RegisterView);
-            var secrets = await current.SeesSecretsAsync();
             var found = await db.Suppliers.Include(s => s.Products).ThenInclude(p => p.Item)
-                .Where(s => secrets || !s.IsSecret)
                 .OrderBy(s => s.Name).ToListAsync();
-            var trades = await TradesAsync(db, secrets, o => o.SupplierId);
+            var trades = await TradesAsync(db, o => o.SupplierId);
             return found.Select(s => ToDto(s.Id, s.Name, s.Location, s.Notes,
                 s.Products.OrderBy(p => p.Item.Name)
                     .Select(p => new SupplierProductDto(p.ItemId, p.Item.Name, p.Price)).ToList(),
@@ -67,12 +58,9 @@ public static class PartyEndpoints
             return await ledger.WriteAsync(async () =>
             {
                 var lowered = Check.Name(request.Name, "Nom").ToLower();
-                // Writing down a name so far met only in secret simply brings it into the open.
-                var supplier = await db.Suppliers.Include(s => s.Products)
-                    .FirstOrDefaultAsync(s => s.Name.ToLower() == lowered);
-                if (supplier is { IsSecret: false }) throw RegistreException.Conflict("Ce nom figure déjà au registre.");
-                supplier ??= db.Suppliers.Add(new Supplier { Name = "" }).Entity;
-                supplier.IsSecret = false;
+                if (await db.Suppliers.AnyAsync(s => s.Name.ToLower() == lowered))
+                    throw RegistreException.Conflict("Ce nom figure déjà au registre.");
+                var supplier = db.Suppliers.Add(new Supplier { Name = "" }).Entity;
                 Apply(supplier, request);
                 await db.SaveChangesAsync();
                 return new { supplier.Id };
@@ -82,7 +70,7 @@ public static class PartyEndpoints
         suppliers.MapPut("/{id:int}", async (int id, PartyRequest request, RegistreDbContext db, CurrentMember current) =>
         {
             await current.RequireAsync(Permissions.SuppliersManage);
-            var supplier = await SupplierAsync(db, current, id);
+            var supplier = await SupplierAsync(db, id);
             Apply(supplier, request);
             await db.SaveChangesAsync();
             return new { supplier.Id };
@@ -91,7 +79,7 @@ public static class PartyEndpoints
         suppliers.MapDelete("/{id:int}", async (int id, RegistreDbContext db, CurrentMember current) =>
         {
             await current.RequireAsync(Permissions.SuppliersManage);
-            db.Suppliers.Remove(await SupplierAsync(db, current, id));
+            db.Suppliers.Remove(await SupplierAsync(db, id));
             await db.SaveChangesAsync();
             return Results.NoContent();
         });
@@ -101,9 +89,8 @@ public static class PartyEndpoints
         clients.MapGet("/", async (RegistreDbContext db, CurrentMember current) =>
         {
             await current.RequireAsync(Permissions.RegisterView);
-            var secrets = await current.SeesSecretsAsync();
-            var found = await db.Clients.Where(c => secrets || !c.IsSecret).OrderBy(c => c.Name).ToListAsync();
-            var trades = await TradesAsync(db, secrets, o => o.ClientId);
+            var found = await db.Clients.OrderBy(c => c.Name).ToListAsync();
+            var trades = await TradesAsync(db, o => o.ClientId);
             return found.Select(c => ToDto(c.Id, c.Name, c.Location, c.Notes, [], trades));
         });
 
@@ -113,10 +100,9 @@ public static class PartyEndpoints
             return await ledger.WriteAsync(async () =>
             {
                 var lowered = Check.Name(request.Name, "Nom").ToLower();
-                var client = await db.Clients.FirstOrDefaultAsync(c => c.Name.ToLower() == lowered);
-                if (client is { IsSecret: false }) throw RegistreException.Conflict("Ce nom figure déjà au registre.");
-                client ??= db.Clients.Add(new Client { Name = "" }).Entity;
-                client.IsSecret = false;
+                if (await db.Clients.AnyAsync(c => c.Name.ToLower() == lowered))
+                    throw RegistreException.Conflict("Ce nom figure déjà au registre.");
+                var client = db.Clients.Add(new Client { Name = "" }).Entity;
                 Apply(client, request);
                 await db.SaveChangesAsync();
                 return new { client.Id };
@@ -126,7 +112,7 @@ public static class PartyEndpoints
         clients.MapPut("/{id:int}", async (int id, PartyRequest request, RegistreDbContext db, CurrentMember current) =>
         {
             await current.RequireAsync(Permissions.SuppliersManage);
-            var client = await ClientAsync(db, current, id);
+            var client = await ClientAsync(db, id);
             Apply(client, request);
             await db.SaveChangesAsync();
             return new { client.Id };
@@ -135,32 +121,24 @@ public static class PartyEndpoints
         clients.MapDelete("/{id:int}", async (int id, RegistreDbContext db, CurrentMember current) =>
         {
             await current.RequireAsync(Permissions.SuppliersManage);
-            db.Clients.Remove(await ClientAsync(db, current, id));
+            db.Clients.Remove(await ClientAsync(db, id));
             await db.SaveChangesAsync();
             return Results.NoContent();
         });
     }
 
-    private static async Task<Client> ClientAsync(RegistreDbContext db, CurrentMember current, int id)
-    {
-        var secrets = await current.SeesSecretsAsync();
-        return await db.Clients.SingleOrDefaultAsync(c => c.Id == id && (secrets || !c.IsSecret))
-            ?? throw RegistreException.NotFound();
-    }
+    private static async Task<Client> ClientAsync(RegistreDbContext db, int id) =>
+        await db.Clients.FindAsync(id) ?? throw RegistreException.NotFound();
 
-    private static async Task<Supplier> SupplierAsync(RegistreDbContext db, CurrentMember current, int id)
-    {
-        var secrets = await current.SeesSecretsAsync();
-        return await db.Suppliers.Include(s => s.Products)
-            .SingleOrDefaultAsync(s => s.Id == id && (secrets || !s.IsSecret))
-            ?? throw RegistreException.NotFound();
-    }
+    private static async Task<Supplier> SupplierAsync(RegistreDbContext db, int id) =>
+        await db.Suppliers.Include(s => s.Products).SingleOrDefaultAsync(s => s.Id == id)
+        ?? throw RegistreException.NotFound();
 
     private static async Task<Dictionary<int, Trade>> TradesAsync(
-        RegistreDbContext db, bool secrets, Func<Order, int?> party)
+        RegistreDbContext db, Func<Order, int?> party)
     {
         var orders = await db.Orders.Include(o => o.Lines)
-            .Where(o => o.Status != OrderStatus.Cancelled && (secrets || !o.IsSecret))
+            .Where(o => o.Status != OrderStatus.Cancelled)
             .ToListAsync();
         return orders.Where(o => party(o) != null)
             .GroupBy(o => party(o)!.Value)

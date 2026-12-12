@@ -23,18 +23,6 @@ namespace Registre.Api.Data.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.HasSequence<int>("SecretExpenseNoteNumbers")
-                .StartsAt(1000000001L);
-
-            modelBuilder.HasSequence<int>("SecretMovementNumbers")
-                .StartsAt(1000000001L);
-
-            modelBuilder.HasSequence<int>("SecretOrderNumbers")
-                .StartsAt(1000000001L);
-
-            modelBuilder.HasSequence<int>("SecretRecurringOrderNumbers")
-                .StartsAt(1000000001L);
-
             modelBuilder.Entity("Registre.Api.Data.Category", b =>
                 {
                     b.Property<int>("Id")
@@ -70,6 +58,10 @@ namespace Registre.Api.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<decimal>("OffBookGold")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
                     b.Property<int?>("SectorId")
                         .HasColumnType("integer");
 
@@ -85,9 +77,6 @@ namespace Registre.Api.Data.Migrations
                         .HasColumnType("integer");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<bool>("IsSecret")
-                        .HasColumnType("boolean");
 
                     b.Property<string>("Location")
                         .IsRequired()
@@ -129,9 +118,6 @@ namespace Registre.Api.Data.Migrations
 
                     b.Property<int?>("DecidedById")
                         .HasColumnType("integer");
-
-                    b.Property<bool>("IsSecret")
-                        .HasColumnType("boolean");
 
                     b.Property<int>("MemberId")
                         .HasColumnType("integer");
@@ -263,9 +249,6 @@ namespace Registre.Api.Data.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
-                    b.Property<bool>("IsSecret")
-                        .HasColumnType("boolean");
-
                     b.Property<int?>("ItemId")
                         .HasColumnType("integer");
 
@@ -346,9 +329,6 @@ namespace Registre.Api.Data.Migrations
 
                     b.Property<int>("HandlerId")
                         .HasColumnType("integer");
-
-                    b.Property<bool>("IsSecret")
-                        .HasColumnType("boolean");
 
                     b.Property<string>("Notes")
                         .IsRequired()
@@ -464,9 +444,6 @@ namespace Registre.Api.Data.Migrations
                     b.Property<int>("IntervalDays")
                         .HasColumnType("integer");
 
-                    b.Property<bool>("IsSecret")
-                        .HasColumnType("boolean");
-
                     b.Property<string>("Label")
                         .IsRequired()
                         .HasColumnType("text");
@@ -528,9 +505,6 @@ namespace Registre.Api.Data.Migrations
                         .HasColumnType("integer");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<bool>("IsSecret")
-                        .HasColumnType("boolean");
 
                     b.Property<string>("Location")
                         .IsRequired()

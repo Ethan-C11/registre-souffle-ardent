@@ -19,24 +19,6 @@ public class RegistreDbContext(DbContextOptions<RegistreDbContext> options) : Db
     public DbSet<TaxRecord> TaxRecords => Set<TaxRecord>();
     public DbSet<ClanSettings> Settings => Set<ClanSettings>();
 
-    public const int SecretNumberBase = 1_000_000_000;
-
-    public override async Task<int> SaveChangesAsync(CancellationToken ct = default)
-    {
-        foreach (var entry in ChangeTracker.Entries<ISecretable>().ToList())
-        {
-            if (entry.State != EntityState.Added || !entry.Entity.IsSecret) continue;
-            var sequence = SecretSequence(entry.Metadata.ClrType);
-            var next = await Database
-                .SqlQueryRaw<int>($"SELECT nextval('\"{sequence}\"')::int AS \"Value\"")
-                .ToListAsync(ct);
-            entry.Property(nameof(ISecretable.Id)).CurrentValue = next[0];
-        }
-        return await base.SaveChangesAsync(ct);
-    }
-
-    private static string SecretSequence(Type type) => $"Secret{type.Name}Numbers";
-
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
     {
         builder.Properties<Enum>().HaveConversion<string>();
@@ -45,11 +27,6 @@ public class RegistreDbContext(DbContextOptions<RegistreDbContext> options) : Db
 
     protected override void OnModelCreating(ModelBuilder model)
     {
-        foreach (var type in new[] { typeof(Movement), typeof(Order), typeof(RecurringOrder), typeof(ExpenseNote) })
-        {
-            model.HasSequence<int>(SecretSequence(type)).StartsAt(SecretNumberBase + 1);
-        }
-
         model.Entity<Rank>().HasIndex(r => r.Name).IsUnique();
         model.Entity<Member>().HasIndex(m => m.Name).IsUnique();
         model.Entity<Member>().HasIndex(m => m.Login).IsUnique();

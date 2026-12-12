@@ -76,10 +76,4 @@ public static class ClientExtensions
     }
 
     public static int Id(this JsonElement element) => element.GetProperty("id").GetInt32();
-
-    public static HttpClient InSecretMode(this HttpClient client)
-    {
-        client.DefaultRequestHeaders.Add("X-Registre-Secret", "1");
-        return client;
-    }
 }

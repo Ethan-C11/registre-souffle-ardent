@@ -8,7 +8,6 @@ namespace Registre.Api.Common;
 public class CurrentMember(IHttpContextAccessor accessor, RegistreDbContext db)
 {
     public const string SessionClaim = "session";
-    public const string SecretHeader = "X-Registre-Secret";
 
     private Member? _member;
 
@@ -35,17 +34,11 @@ public class CurrentMember(IHttpContextAccessor accessor, RegistreDbContext db)
         return member;
     }
 
-    /// <summary>True only when secret mode is asked for and the rank allows it.</summary>
-    public async Task<bool> SeesSecretsAsync()
+    /// <summary>For acts no rank can be granted: only the founding rank may do them.</summary>
+    public async Task<Member> RequireAdminAsync()
     {
-        if (accessor.HttpContext?.Request.Headers[SecretHeader].ToString() != "1") return false;
         var member = await GetAsync();
-        return member.Rank.Permissions.Contains(Permissions.SecretAccess);
-    }
-
-    /// <summary>Refuses a secret entry from anyone who is not currently in secret mode.</summary>
-    public async Task GuardSecretAsync(bool isSecret)
-    {
-        if (isSecret && !await SeesSecretsAsync()) throw RegistreException.Forbidden();
+        if (!member.Rank.IsFounder) throw RegistreException.Forbidden();
+        return member;
     }
 }

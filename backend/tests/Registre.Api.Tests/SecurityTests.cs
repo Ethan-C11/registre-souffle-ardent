@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Text.Json;
 
 namespace Registre.Api.Tests;
 
@@ -15,15 +14,14 @@ public class SecurityTests : IAsyncLifetime
     private async Task<int> WareAsync(string name = "Fer") =>
         (await Chief.Post("/api/items", new { name, buyPrice = 3, sellPrice = 9, contributionValue = 7 })).Id();
 
-    private static object Contract(int itemId, int quantity = 1, decimal price = 10, bool secret = false, object? type = null) => new
+    private static object Contract(int itemId, int quantity = 1, decimal price = 10, object? type = null) => new
     {
         type = type ?? "sale",
         counterparty = "Belethor",
-        isSecret = secret,
         lines = new[] { new { itemId, quantity, unitPrice = price } },
     };
 
-    private static object Coin(decimal gold, bool secret = false) => new { quantity = 0, gold, reason = "Recensement", isSecret = secret };
+    private static object Coin(decimal gold) => new { quantity = 0, gold, reason = "Recensement" };
 
     private static object Credentials(string login, string password) => new { login, password };
 
@@ -45,51 +43,62 @@ public class SecurityTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Hidden_entries_leave_no_gap_and_spend_only_hidden_coin()
+    public async Task An_unrecorded_dealing_moves_stock_and_coin_and_leaves_nothing_behind()
     {
         var ware = await WareAsync();
-        var shadow = (await _clan.EnrolAsync("Vex", "Admin")).InSecretMode();
+        await Chief.Post("/api/off-book", new { quantity = 0, gold = 100 });
+        await Chief.Post("/api/off-book", new { itemId = ware, quantity = 5, gold = -40.50m });
 
-        var first = (await Chief.Post("/api/orders", Contract(ware))).Id();
-        var hidden = (await shadow.Post("/api/orders", Contract(ware, secret: true))).Id();
-        var second = (await Chief.Post("/api/orders", Contract(ware))).Id();
-        Assert.Equal(first + 1, second);
-        Assert.True(hidden > 1_000_000_000);
+        Assert.Equal(59.50m, (await Chief.Get("/api/treasury")).GetProperty("gold").GetDecimal());
+        Assert.Equal(5, (await Chief.Get("/api/items"))[0].GetProperty("quantity").GetInt32());
+        Assert.Empty((await Chief.Get("/api/movements")).EnumerateArray());
+        Assert.Empty((await Chief.Get("/api/orders")).EnumerateArray());
 
-        await shadow.Post("/api/movements/adjustments", Coin(100, secret: true));
-        Assert.Equal(HttpStatusCode.Conflict, await PostStatusAsync("/api/movements/adjustments", Coin(-50)));
+        // The coin is real: it can be spent in the open, and no more than there is.
+        Assert.Equal(HttpStatusCode.Conflict, await PostStatusAsync("/api/off-book", new { quantity = 0, gold = -60 }));
+        Assert.Equal(HttpStatusCode.Conflict, await PostStatusAsync("/api/off-book", new { itemId = ware, quantity = -6, gold = 0 }));
+        await Chief.Post("/api/movements/adjustments", Coin(-59.50m));
         Assert.Equal(0, (await Chief.Get("/api/treasury")).GetProperty("gold").GetDecimal());
-        Assert.Equal(100, (await shadow.Get("/api/treasury")).GetProperty("gold").GetDecimal());
     }
 
     [Fact]
-    public async Task A_hidden_engagement_keeps_its_name_to_itself()
+    public async Task Only_admins_deal_off_the_books_whatever_a_rank_is_granted()
+    {
+        var everything = (await Chief.Get("/api/ranks")).EnumerateArray()
+            .Single(r => r.GetProperty("isFounder").GetBoolean()).GetProperty("permissions");
+        await Chief.Post("/api/ranks", new { name = "Second", permissions = everything });
+        var second = await _clan.EnrolAsync("Vex", "Second");
+        var owner = await _clan.EnrolAsync("Delphine", "Propriétaire");
+
+        foreach (var client in new[] { second, owner })
+        {
+            Assert.Equal(HttpStatusCode.Forbidden,
+                await PostStatusAsync("/api/off-book", new { quantity = 0, gold = 10 }, client));
+            Assert.False((await client.Get("/api/auth/status")).GetProperty("member").GetProperty("isAdmin").GetBoolean());
+        }
+    }
+
+    [Fact]
+    public async Task An_outdated_recurring_order_leaf_is_refused()
     {
         var ware = await WareAsync();
-        var shadow = (await _clan.EnrolAsync("Vex", "Admin")).InSecretMode();
-        object Engagement(string label, bool secret, string? seen = null) => new
+        object Recurring(string seen) => new
         {
-            label,
+            label = "Fer",
             type = "purchase",
             counterparty = "Alvor",
             intervalDays = 7,
             nextDate = "2026-01-05",
             seenNextDate = seen,
             active = true,
-            isSecret = secret,
             lines = new[] { new { itemId = ware, quantity = 1, unitPrice = 3 } },
         };
-        var id = (await Chief.Post("/api/recurring-orders", Engagement("Fer", false))).Id();
+        var id = (await Chief.Post("/api/recurring-orders", Recurring("2026-01-05"))).Id();
         await Chief.Post($"/api/recurring-orders/{id}/generate");
 
-        // The leaf was opened before the contract was drawn up.
-        var stale = await shadow.PutAsJsonAsync($"/api/recurring-orders/{id}", Engagement("Contrebande", true, "2026-01-05"));
+        // The leaf was opened before the ticket was drawn up.
+        var stale = await Chief.PutAsJsonAsync($"/api/recurring-orders/{id}", Recurring("2026-01-05"));
         Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
-        var fresh = await shadow.PutAsJsonAsync($"/api/recurring-orders/{id}", Engagement("Contrebande", true, "2026-01-12"));
-        Assert.True(fresh.IsSuccessStatusCode);
-
-        var seen = (await Chief.Get("/api/orders"))[0];
-        Assert.Equal(JsonValueKind.Null, seen.GetProperty("recurringLabel").ValueKind);
     }
 
     [Fact]

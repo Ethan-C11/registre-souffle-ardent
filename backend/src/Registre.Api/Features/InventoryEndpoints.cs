@@ -15,11 +15,12 @@ public record CategoryDto(int Id, int Number, string Name);
 public record ClassifyRequest(List<int> ItemIds, int? CategoryId);
 
 public record MovementRequest(
-    MovementKind Kind, int MemberId, int? ItemId, int Quantity, decimal Gold, string? Reason, bool IsSecret);
-public record AdjustmentRequest(int? ItemId, int Quantity, decimal Gold, string? Reason, bool IsSecret);
+    MovementKind Kind, int MemberId, int? ItemId, int Quantity, decimal Gold, string? Reason);
+public record AdjustmentRequest(int? ItemId, int Quantity, decimal Gold, string? Reason);
+public record OffBookRequest(int? ItemId, int Quantity, decimal Gold);
 public record MovementDto(
     int Id, DateTimeOffset OccurredAt, MovementKind Kind, int? ItemId, string? Item, int Quantity, decimal Gold,
-    decimal Value, int? MemberId, string? Member, string RecordedBy, int? OrderId, string Reason, bool IsSecret);
+    decimal Value, int? MemberId, string? Member, string RecordedBy, int? OrderId, string Reason);
 
 public static class InventoryEndpoints
 {
@@ -118,13 +119,29 @@ public static class InventoryEndpoints
             return Results.NoContent();
         });
 
-        api.MapGet("/treasury", async (RegistreDbContext db, CurrentMember current) =>
+        api.MapGet("/treasury", async (RegistreDbContext db, CurrentMember current, Ledger ledger) =>
         {
             await current.RequireAsync(Permissions.RegisterView);
-            var secrets = await current.SeesSecretsAsync();
-            var gold = await db.Movements.Where(m => secrets || !m.IsSecret).SumAsync(m => m.Gold);
+            var gold = await ledger.CoffersAsync();
             var goods = await db.Items.SumAsync(i => i.Quantity * i.SellPrice);
             return new { gold, goods };
+        });
+
+        // Stock and coin change hands and nothing is written down: no movement, no ticket, no trace of who did it.
+        api.MapPost("/off-book", async (OffBookRequest request, CurrentMember current, Ledger ledger) =>
+        {
+            await current.RequireAdminAsync();
+            var quantity = request.ItemId is null ? 0 : request.Quantity;
+            if (quantity is < -Check.MaxQuantity or > Check.MaxQuantity)
+                throw RegistreException.Invalid("Quantité : nombre hors de mesure.");
+            var gold = Math.Sign(request.Gold) * Check.Amount(Math.Abs(request.Gold), "Septims", Check.MaxGold);
+            if (quantity == 0 && gold == 0) throw RegistreException.Invalid("Rien à échanger.");
+
+            return await ledger.WriteAsync(async () =>
+            {
+                await ledger.ApplyOffBookAsync(quantity == 0 ? null : request.ItemId, quantity, gold);
+                return Results.NoContent();
+            });
         });
 
         var movements = api.MapGroup("/movements");
@@ -134,8 +151,7 @@ public static class InventoryEndpoints
             RegistreDbContext db, CurrentMember current, Calendar calendar) =>
         {
             await current.RequireAsync(Permissions.RegisterView);
-            var secrets = await current.SeesSecretsAsync();
-            var query = db.Movements.Where(m => secrets || !m.IsSecret);
+            var query = db.Movements.AsQueryable();
             if (week is { } day)
             {
                 var (from, to) = calendar.Week(day);
@@ -152,7 +168,6 @@ public static class InventoryEndpoints
         movements.MapPost("/", async (MovementRequest request, RegistreDbContext db, CurrentMember current, Ledger ledger) =>
         {
             var actor = await current.RequireAsync(Permissions.MovementsRecord);
-            await current.GuardSecretAsync(request.IsSecret);
             if (request.Kind is not (MovementKind.Deposit or MovementKind.Withdrawal))
                 throw RegistreException.Invalid("Seuls un apport ou un retrait s'inscrivent ici.");
 
@@ -178,7 +193,6 @@ public static class InventoryEndpoints
                     Gold = sign * gold,
                     Value = sign * (gold + quantity * (item?.ContributionValue ?? 0)),
                     Reason = Check.Text(request.Reason),
-                    IsSecret = request.IsSecret,
                 });
                 return Results.NoContent();
             });
@@ -187,7 +201,6 @@ public static class InventoryEndpoints
         movements.MapPost("/adjustments", async (AdjustmentRequest request, CurrentMember current, Ledger ledger) =>
         {
             var actor = await current.RequireAsync(Permissions.InventoryAdjust);
-            await current.GuardSecretAsync(request.IsSecret);
             var reason = Check.Text(request.Reason);
             if (reason.Length == 0) throw RegistreException.Invalid("Toute correction doit être justifiée.");
             var quantity = request.ItemId is null ? 0 : request.Quantity;
@@ -206,7 +219,6 @@ public static class InventoryEndpoints
                     Quantity = quantity,
                     Gold = gold,
                     Reason = reason,
-                    IsSecret = request.IsSecret,
                 });
                 return Results.NoContent();
             });
@@ -215,7 +227,7 @@ public static class InventoryEndpoints
 
     public static IQueryable<MovementDto> Project(IQueryable<Movement> query) => query.Select(m => new MovementDto(
         m.Id, m.OccurredAt, m.Kind, m.ItemId, m.Item!.Name, m.Quantity, m.Gold, m.Value,
-        m.MemberId, m.Member!.Name, m.RecordedBy.Name, m.OrderId, m.Reason, m.IsSecret));
+        m.MemberId, m.Member!.Name, m.RecordedBy.Name, m.OrderId, m.Reason));
 
     private static void Apply(Category category, CategoryRequest request)
     {

@@ -12,7 +12,7 @@ public record FoundClanRequest(string ClanName, string Name, string Login, strin
 public record LoginRequest(string Login, string Password);
 public record PasswordRequest(string Current, string Next);
 
-public record SessionDto(int Id, string Name, string Rank, IReadOnlyList<string> Permissions);
+public record SessionDto(int Id, string Name, string Rank, IReadOnlyList<string> Permissions, bool IsAdmin);
 public record StatusDto(bool NeedsFounding, string ClanName, SessionDto? Member);
 
 public static class AuthEndpoints
@@ -101,7 +101,7 @@ public static class AuthEndpoints
     }
 
     private static SessionDto ToSession(Member member) =>
-        new(member.Id, member.Name, member.Rank.Name, member.Rank.Permissions);
+        new(member.Id, member.Name, member.Rank.Name, member.Rank.Permissions, member.Rank.IsFounder);
 
     private static Task SignInAsync(HttpContext context, Member member)
     {

@@ -20,12 +20,11 @@ public record SliceDto(decimal From, decimal? To, decimal Rate, decimal Taxable,
 public record ForecastDto(
     decimal Profit, IReadOnlyList<SliceDto> Slices, decimal Taille, int? SectorId, decimal Fee, decimal Total);
 
-/// <summary>The forecast and the payment only exist in the official book.</summary>
-public record WeekDto(DateOnly WeekStart, DateOnly WeekEnd, TotalsDto Totals, ForecastDto? Forecast, TaxDto? Payment);
+public record WeekDto(DateOnly WeekStart, DateOnly WeekEnd, TotalsDto Totals, ForecastDto Forecast, TaxDto? Payment);
 
 public record ContributionDto(string Member, decimal Value);
 public record ReportDto(
-    string ClanName, DateOnly WeekStart, DateOnly WeekEnd, bool IncludesSecrets, string DrawnUpBy,
+    string ClanName, DateOnly WeekStart, DateOnly WeekEnd, string DrawnUpBy,
     decimal OpeningGold, decimal ClosingGold, decimal Revenue, decimal Expenses,
     IReadOnlyList<MovementDto> Movements, IReadOnlyList<OrderDto> Orders,
     IReadOnlyList<ContributionDto> Contributions, TotalsDto Official, ForecastDto Forecast, TaxDto? Tax);
@@ -35,16 +34,12 @@ public static class FiscalEndpoints
     public static void MapFiscal(this IEndpointRouteBuilder api)
     {
         api.MapGet("/week", async (
-            DateOnly? start, int? sectorId, string? book,
+            DateOnly? start, int? sectorId,
             RegistreDbContext db, CurrentMember current, Calendar calendar) =>
         {
             await current.RequireAsync(Permissions.RegisterView);
-            var hidden = book == "hidden";
-            if (hidden && !await current.SeesSecretsAsync()) throw RegistreException.Forbidden();
-
             var monday = Calendar.WeekStartOf(start ?? calendar.Today);
-            var totals = await TotalsAsync(db, calendar, monday, hidden);
-            if (hidden) return new WeekDto(monday, monday.AddDays(6), totals, null, null);
+            var totals = await TotalsAsync(db, calendar, monday);
 
             var payment = await db.TaxRecords.SingleOrDefaultAsync(t => t.WeekStart == monday);
             return new WeekDto(monday, monday.AddDays(6), totals,
@@ -125,7 +120,7 @@ public static class FiscalEndpoints
                 if (await db.TaxRecords.AnyAsync(t => t.WeekStart == monday))
                     throw RegistreException.Conflict("La taxe de cette semaine est déjà inscrite.");
 
-                var totals = await TotalsAsync(db, calendar, monday, hidden: false);
+                var totals = await TotalsAsync(db, calendar, monday);
                 var forecast = await ForecastAsync(db, totals.Result, request.SectorId);
                 var sector = await db.TaxSectors.FindAsync(forecast.SectorId);
                 if (sector != null) (await db.Settings.SingleAsync()).SectorId = sector.Id;
@@ -159,21 +154,19 @@ public static class FiscalEndpoints
         api.MapGet("/reports/week", async (DateOnly week, RegistreDbContext db, CurrentMember current, Calendar calendar) =>
         {
             var actor = await current.RequireAsync(Permissions.ReportsExport);
-            var secrets = await current.SeesSecretsAsync();
             var start = Calendar.WeekStartOf(week);
             var (from, to) = calendar.Week(start);
             var end = start.AddDays(6);
 
-            // Outside secret mode the balances only add up the lines that are shown.
-            var visible = db.Movements.Where(m => secrets || !m.IsSecret);
-            var opening = await visible.Where(m => m.OccurredAt < from).SumAsync(m => m.Gold);
+            // Unrecorded coin has no date: it is part of the opening sum of every week.
+            var opening = await db.Movements.Where(m => m.OccurredAt < from).SumAsync(m => m.Gold)
+                + (await db.Settings.SingleAsync()).OffBookGold;
             var lines = await InventoryEndpoints
-                .Project(visible.Where(m => m.OccurredAt >= from && m.OccurredAt < to)
+                .Project(db.Movements.Where(m => m.OccurredAt >= from && m.OccurredAt < to)
                     .OrderBy(m => m.OccurredAt).ThenBy(m => m.Id))
                 .ToListAsync();
 
             var orders = await OrderEndpoints.WithDetails(db.Orders)
-                .Where(o => secrets || !o.IsSecret)
                 .Where(o => (o.Date >= start && o.Date <= end) || (o.ClosedAt >= from && o.ClosedAt < to))
                 .OrderBy(o => o.Date).ThenBy(o => o.Id)
                 .ToListAsync();
@@ -185,14 +178,14 @@ public static class FiscalEndpoints
                 .OrderByDescending(c => c.Value)
                 .ToList();
 
-            var totals = await TotalsAsync(db, calendar, start, hidden: false);
+            var totals = await TotalsAsync(db, calendar, start);
             var tax = await db.TaxRecords.SingleOrDefaultAsync(t => t.WeekStart == start);
 
             return new ReportDto(
-                (await db.Settings.SingleAsync()).ClanName, start, end, secrets, actor.Name,
+                (await db.Settings.SingleAsync()).ClanName, start, end, actor.Name,
                 opening, opening + lines.Sum(l => l.Gold),
                 lines.Where(l => l.Gold > 0).Sum(l => l.Gold), -lines.Where(l => l.Gold < 0).Sum(l => l.Gold),
-                lines, orders.Select(o => OrderEndpoints.ToDto(o, secrets)).ToList(), contributions,
+                lines, orders.Select(OrderEndpoints.ToDto).ToList(), contributions,
                 totals, await ForecastAsync(db, totals.Result, null), tax is null ? null : ToDto(tax));
         });
     }
@@ -200,13 +193,11 @@ public static class FiscalEndpoints
     private static TaxDto ToDto(TaxRecord t) =>
         new(t.Id, t.WeekStart, t.Profit, t.Taille, t.Fee, t.SectorName, t.Amount, t.PaidAt);
 
-    /// <summary>One book at a time: the official one never counts hidden trade.</summary>
-    private static async Task<TotalsDto> TotalsAsync(
-        RegistreDbContext db, Calendar calendar, DateOnly monday, bool hidden)
+    private static async Task<TotalsDto> TotalsAsync(RegistreDbContext db, Calendar calendar, DateOnly monday)
     {
         var (from, to) = calendar.Week(monday);
         var sums = await db.Movements
-            .Where(m => m.IsSecret == hidden && m.OccurredAt >= from && m.OccurredAt < to)
+            .Where(m => m.OccurredAt >= from && m.OccurredAt < to)
             .GroupBy(m => m.Kind)
             .Select(g => new { g.Key, Gold = g.Sum(m => m.Gold) })
             .ToDictionaryAsync(g => g.Key, g => Math.Abs(g.Gold));

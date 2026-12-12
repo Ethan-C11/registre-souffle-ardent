@@ -16,7 +16,6 @@ public static class Permissions
     public const string SuppliersManage = "suppliers.manage";
     public const string TaxesManage = "taxes.manage";
     public const string ReportsExport = "reports.export";
-    public const string SecretAccess = "secret.access";
 
     public static readonly IReadOnlyList<string> All =
     [
@@ -34,6 +33,5 @@ public static class Permissions
         SuppliersManage,
         TaxesManage,
         ReportsExport,
-        SecretAccess,
     ];
 }

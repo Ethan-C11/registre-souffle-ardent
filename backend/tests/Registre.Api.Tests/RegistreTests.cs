@@ -25,11 +25,10 @@ public class RegistreTests : IAsyncLifetime
 
     private async Task<decimal> CoffersAsync() => (await Chief.Get("/api/treasury")).GetProperty("gold").GetDecimal();
 
-    private static object Contract(string type, int itemId, int quantity, decimal price, bool secret = false) => new
+    private static object Contract(string type, int itemId, int quantity, decimal price) => new
     {
         type,
         counterparty = "Belethor",
-        isSecret = secret,
         lines = new[] { new { itemId, quantity, unitPrice = price } },
     };
 
@@ -85,34 +84,6 @@ public class RegistreTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Conflict, (await Chief.PostAsync($"/api/orders/{purchase}/fulfill", null)).StatusCode);
         Assert.Equal(0, await QuantityAsync(ware));
         Assert.Equal(0, await CoffersAsync());
-    }
-
-    [Fact]
-    public async Task Secret_contracts_show_only_in_secret_mode_to_those_allowed()
-    {
-        var ware = await WareAsync("Skouma");
-        await StockAsync(ware, 5);
-        var lieutenant = await _clan.EnrolAsync("Brynjolf", "Propriétaire");
-        var shadow = await _clan.EnrolAsync("Vex", "Admin");
-
-        var refused = await Chief.PostAsJsonAsync("/api/orders", Contract("sale", ware, 2, 50, secret: true));
-        Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
-
-        shadow.InSecretMode();
-        var order = (await shadow.Post("/api/orders", Contract("sale", ware, 2, 50, secret: true))).Id();
-        await shadow.Post($"/api/orders/{order}/fulfill");
-
-        Assert.Single((await shadow.Get("/api/orders")).EnumerateArray());
-        Assert.Empty((await Chief.Get("/api/orders")).EnumerateArray());
-        lieutenant.InSecretMode();
-        Assert.Empty((await lieutenant.Get("/api/orders")).EnumerateArray());
-
-        var today = DateTime.Today.ToString("yyyy-MM-dd");
-        var open = await Chief.Get($"/api/reports/week?week={today}");
-        var hidden = await shadow.Get($"/api/reports/week?week={today}");
-        Assert.Equal(0, open.GetProperty("closingGold").GetDecimal());
-        Assert.Equal(100, hidden.GetProperty("closingGold").GetDecimal());
-        Assert.Equal(0, (await Chief.Get($"/api/week?start={today}")).GetProperty("totals").GetProperty("sales").GetDecimal());
     }
 
     [Fact]

@@ -23,7 +23,7 @@ public static class MemberEndpoints
         api.MapGet("/participations", async (RegistreDbContext db, CurrentMember current) =>
         {
             await current.GetAsync();
-            var totals = await ContributionsAsync(db, await current.SeesSecretsAsync());
+            var totals = await ContributionsAsync(db);
             var active = await db.Members.Include(m => m.Rank).Where(m => m.LeftAt == null).ToListAsync();
             return active
                 .Select(m => new ParticipationDto(m.Id, m.Name, m.Rank.Name, totals.GetValueOrDefault(m.Id)))
@@ -35,11 +35,10 @@ public static class MemberEndpoints
         members.MapGet("/", async (RegistreDbContext db, CurrentMember current, Calendar calendar) =>
         {
             var viewer = await current.RequireAsync(Permissions.RegisterView);
-            var secrets = await current.SeesSecretsAsync();
             var seesLogins = viewer.Rank.Permissions.Contains(Permissions.MembersManage);
-            var totals = await ContributionsAsync(db, secrets);
+            var totals = await ContributionsAsync(db);
             var tickets = (await db.Orders.Include(o => o.Lines)
-                    .Where(o => o.Status != OrderStatus.Cancelled && (secrets || !o.IsSecret))
+                    .Where(o => o.Status != OrderStatus.Cancelled)
                     .ToListAsync())
                 .ToLookup(o => o.HandlerId);
             var monday = Calendar.WeekStartOf(calendar.Today);
@@ -159,9 +158,9 @@ public static class MemberEndpoints
         });
     }
 
-    private static Task<Dictionary<int, decimal>> ContributionsAsync(RegistreDbContext db, bool secrets) =>
+    private static Task<Dictionary<int, decimal>> ContributionsAsync(RegistreDbContext db) =>
         db.Movements
-            .Where(m => m.MemberId != null && (secrets || !m.IsSecret))
+            .Where(m => m.MemberId != null)
             .GroupBy(m => m.MemberId!.Value)
             .Select(g => new { g.Key, Total = g.Sum(m => m.Value) })
             .ToDictionaryAsync(g => g.Key, g => g.Total);
