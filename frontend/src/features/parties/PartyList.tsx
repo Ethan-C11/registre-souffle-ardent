@@ -81,7 +81,7 @@ export function PartyList({ kind }: { kind: PartyKind }) {
                   {canManage && (
                     <>
                       <Button variant="link" size="sm" onClick={() => setOpen({ party })}>
-                        Amender
+                        Modifier
                       </Button>
                       <ConfirmButton label="Rayer" confirm="Rayer ?" onConfirm={() => remove.mutate(party.id)} />
                     </>

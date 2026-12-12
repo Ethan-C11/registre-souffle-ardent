@@ -42,7 +42,7 @@ export function RanksPage() {
                 {canManage && (
                   <div className="flex gap-3">
                     <Button variant="link" size="sm" onClick={() => setOpen({ rank })}>
-                      Amender
+                      Modifier
                     </Button>
                     {!rank.isFounder && (
                       <ConfirmButton label="Abolir" confirm="Abolir ce rôle ?" onConfirm={() => remove.mutate(rank.id)} />

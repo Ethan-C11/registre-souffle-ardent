@@ -6,7 +6,6 @@ export type Item = {
   id: number
   name: string
   categoryId: number | null
-  unit: string
   quantity: number
   buyPrice: number
   sellPrice: number
@@ -14,7 +13,11 @@ export type Item = {
   archived: boolean
 }
 
-export type ItemInput = Pick<Item, 'name' | 'categoryId' | 'unit' | 'buyPrice' | 'sellPrice' | 'contributionValue'>
+export type ItemInput = Pick<Item, 'name' | 'categoryId' | 'buyPrice' | 'sellPrice' | 'contributionValue'> & {
+  quantity: number
+  /** The stock the leaf was opened with, to refuse an outdated figure. */
+  seenQuantity: number
+}
 
 export type Category = { id: number; number: number; name: string }
 export type CategoryInput = { number: number; name: string }

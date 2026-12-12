@@ -84,7 +84,7 @@ export function RecurringOrdersPage() {
                           />
                         )}
                         <Button variant="link" size="sm" onClick={() => setOpen({ recurring: order })}>
-                          Amender
+                          Modifier
                         </Button>
                         <ConfirmButton
                           label="Rompre"

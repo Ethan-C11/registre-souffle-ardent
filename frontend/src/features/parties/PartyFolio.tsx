@@ -23,7 +23,7 @@ export function PartyFolio({ kind, party, onClose }: PartyFolioProps) {
 
   return (
     <Folio
-      title={party ? `Amender « ${party.name} »` : kind === 'clients' ? 'Nouveau client' : 'Nouveau fournisseur'}
+      title={party ? `Modifier « ${party.name} »` : kind === 'clients' ? 'Nouveau client' : 'Nouveau fournisseur'}
       submitLabel="Inscrire"
       pending={save.isPending}
       error={save.error}

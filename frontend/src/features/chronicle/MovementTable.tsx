@@ -24,7 +24,7 @@ export function MovementTable({ movements }: { movements: Movement[] }) {
               {KIND_LABELS[movement.kind]}
               {movement.orderId !== null && <span className="text-ink-faded"> (ticket n° {movement.orderId})</span>}
             </td>
-            <td>{movement.item && `${signed(movement.quantity)} ${movement.item}`}</td>
+            <td>{movement.quantity === 0 ? movement.item : `${signed(movement.quantity)} ${movement.item}`}</td>
             <td>{movement.gold !== 0 && signed(movement.gold)}</td>
             <td>
               {movement.member ?? movement.recordedBy}

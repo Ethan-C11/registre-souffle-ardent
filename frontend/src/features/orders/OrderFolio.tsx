@@ -90,7 +90,7 @@ export function OrderFolio({ mode, recurring, onClose }: OrderFolioProps) {
     mode === 'order'
       ? 'Nouveau ticket'
       : recurring
-        ? `Amender « ${recurring.label} »`
+        ? `Modifier « ${recurring.label} »`
         : 'Nouvelle commande récurrente'
 
   return (

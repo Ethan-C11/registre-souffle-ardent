@@ -160,9 +160,7 @@ export function CoffersPage() {
                               <p className="text-sm text-ink-faded italic">{categoryName(item.categoryId)}</p>
                             )}
                           </td>
-                          <td>
-                            {item.quantity} {item.unit}
-                          </td>
+                          <td>{item.quantity}</td>
                           <td>{amount(item.buyPrice)}</td>
                           <td>{amount(item.sellPrice)}</td>
                           <td>{amount(item.contributionValue)}</td>
@@ -170,7 +168,7 @@ export function CoffersPage() {
                             {canManage && (
                               <span className="flex flex-col items-end">
                                 <Button variant="link" size="sm" onClick={() => setOpen({ kind: 'item', item })}>
-                                  Amender
+                                  Modifier
                                 </Button>
                                 <ConfirmButton
                                   label={item.archived ? 'Rétablir' : 'Rayer'}

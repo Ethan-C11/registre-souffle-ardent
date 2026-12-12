@@ -17,7 +17,7 @@ export function MemberFolio({ member, onClose }: { member: Member | null; onClos
 
   return (
     <Folio
-      title={member ? `Amender la fiche de ${member.name}` : 'Accueillir un nouveau membre'}
+      title={member ? `Modifier la fiche de ${member.name}` : 'Accueillir un nouveau membre'}
       submitLabel="Inscrire"
       pending={save.isPending}
       error={save.error}

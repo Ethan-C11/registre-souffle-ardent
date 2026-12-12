@@ -13,7 +13,7 @@ export function RankFolio({ rank, onClose }: { rank: Rank | null; onClose: () =>
 
   return (
     <Folio
-      title={rank ? `Amender le rôle « ${rank.name} »` : 'Nouveau rôle'}
+      title={rank ? `Modifier le rôle « ${rank.name} »` : 'Nouveau rôle'}
       submitLabel="Sceller"
       pending={save.isPending}
       error={save.error}

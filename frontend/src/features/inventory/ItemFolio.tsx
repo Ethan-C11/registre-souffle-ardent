@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Folio } from '@/components/Folio'
 import { Field, Input, MoneyInput, Select } from '@/components/ui/fields'
+import { useCan } from '@/features/auth/api'
 import { roman } from '@/lib/format'
 import { useCategories, useSaveItem, type Item } from './api'
 
@@ -9,16 +10,18 @@ type ItemFolioProps = { item: Item | null; categoryId: number | null; onClose: (
 export function ItemFolio({ item, categoryId, onClose }: ItemFolioProps) {
   const save = useSaveItem()
   const categories = useCategories()
+  const canAdjust = useCan('inventory.adjust')
   const [name, setName] = useState(item?.name ?? '')
   const [category, setCategory] = useState(String((item ? item.categoryId : categoryId) ?? ''))
-  const [unit, setUnit] = useState(item?.unit ?? '')
+  const [seenQuantity] = useState(item?.quantity ?? 0)
+  const [quantity, setQuantity] = useState(String(seenQuantity))
   const [buyPrice, setBuyPrice] = useState(String(item?.buyPrice ?? ''))
   const [sellPrice, setSellPrice] = useState(String(item?.sellPrice ?? ''))
   const [contributionValue, setContributionValue] = useState(String(item?.contributionValue ?? ''))
 
   return (
     <Folio
-      title={item ? `Amender « ${item.name} »` : 'Nouvelle marchandise'}
+      title={item ? `Modifier « ${item.name} »` : 'Nouvelle marchandise'}
       submitLabel="Inscrire"
       pending={save.isPending}
       error={save.error}
@@ -29,7 +32,8 @@ export function ItemFolio({ item, categoryId, onClose }: ItemFolioProps) {
             id: item?.id,
             name,
             categoryId: category ? Number(category) : null,
-            unit,
+            quantity: Number(quantity),
+            seenQuantity,
             buyPrice: Number(buyPrice),
             sellPrice: Number(sellPrice),
             contributionValue: Number(contributionValue),
@@ -51,8 +55,17 @@ export function ItemFolio({ item, categoryId, onClose }: ItemFolioProps) {
           ))}
         </Select>
       </Field>
-      <Field label="Mesure (lingot, fiole, botte…)">
-        <Input value={unit} onChange={(e) => setUnit(e.target.value)} />
+      <Field label="Stock actuel">
+        <Input
+          type="number"
+          required
+          min={0}
+          max={1000000}
+          step={1}
+          disabled={!canAdjust}
+          value={quantity}
+          onChange={(e) => setQuantity(e.target.value)}
+        />
       </Field>
       <Field label="Prix d'achat (septims)">
         <MoneyInput required value={buyPrice} onChange={(e) => setBuyPrice(e.target.value)} />

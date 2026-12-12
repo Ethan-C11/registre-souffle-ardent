@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Net;
 using System.Net.Http.Json;
 
@@ -51,7 +52,7 @@ public class SecurityTests : IAsyncLifetime
 
         Assert.Equal(59.50m, (await Chief.Get("/api/treasury")).GetProperty("gold").GetDecimal());
         Assert.Equal(5, (await Chief.Get("/api/items"))[0].GetProperty("quantity").GetInt32());
-        Assert.Empty((await Chief.Get("/api/movements")).EnumerateArray());
+        Assert.Empty(await DealingsAsync());
         Assert.Empty((await Chief.Get("/api/orders")).EnumerateArray());
 
         // The coin is real: it can be spent in the open, and no more than there is.
@@ -115,9 +116,14 @@ public class SecurityTests : IAsyncLifetime
         Assert.Equal(60, (await Chief.Get("/api/treasury")).GetProperty("gold").GetDecimal());
         Assert.Equal(8, (await Chief.Get("/api/items"))[0].GetProperty("quantity").GetInt32());
         Assert.Equal("2026-01-12", (await Chief.Get("/api/recurring-orders"))[0].GetProperty("nextDate").GetString());
-        foreach (var url in new[] { "/api/orders", "/api/movements", "/api/suppliers", "/api/clients" })
+        Assert.Empty(await DealingsAsync());
+        foreach (var url in new[] { "/api/orders", "/api/suppliers", "/api/clients" })
             Assert.Empty((await Chief.Get(url)).EnumerateArray());
     }
+
+    /// <summary>The chronicle, without the leaves written when the wares themselves were drawn up.</summary>
+    private async Task<IEnumerable<JsonElement>> DealingsAsync() =>
+        (await Chief.Get("/api/movements")).EnumerateArray().Where(m => m.GetProperty("kind").GetString() != "itemChange");
 
     [Fact]
     public async Task An_outdated_recurring_order_leaf_is_refused()

@@ -100,7 +100,7 @@ export function MembersPage() {
                           {!member.leftAt && canManage && (
                             <>
                               <Button variant="link" size="sm" onClick={() => setOpen({ kind: 'member', member })}>
-                                Amender
+                                Modifier
                               </Button>
                               {member.id !== myId && (
                                 <ConfirmButton

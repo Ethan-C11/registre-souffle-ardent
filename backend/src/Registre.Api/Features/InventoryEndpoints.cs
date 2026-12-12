@@ -1,3 +1,4 @@
+using CultureInfo = System.Globalization.CultureInfo;
 using Microsoft.EntityFrameworkCore;
 using Registre.Api.Common;
 using Registre.Api.Data;
@@ -5,9 +6,10 @@ using Registre.Api.Data;
 namespace Registre.Api.Features;
 
 public record ItemRequest(
-    string Name, int? CategoryId, string? Unit, decimal BuyPrice, decimal SellPrice, decimal ContributionValue);
+    string Name, int? CategoryId, decimal BuyPrice, decimal SellPrice, decimal ContributionValue,
+    int? Quantity = null, int SeenQuantity = 0);
 public record ItemDto(
-    int Id, string Name, int? CategoryId, string Unit, int Quantity,
+    int Id, string Name, int? CategoryId, int Quantity,
     decimal BuyPrice, decimal SellPrice, decimal ContributionValue, bool Archived);
 
 public record CategoryRequest(int Number, string Name);
@@ -32,50 +34,78 @@ public static class InventoryEndpoints
         {
             await current.RequireAsync(Permissions.RegisterView);
             return await db.Items.OrderBy(i => i.Name)
-                .Select(i => new ItemDto(i.Id, i.Name, i.CategoryId, i.Unit, i.Quantity,
+                .Select(i => new ItemDto(i.Id, i.Name, i.CategoryId, i.Quantity,
                     i.BuyPrice, i.SellPrice, i.ContributionValue, i.Archived))
                 .ToListAsync();
         });
 
-        items.MapPost("/", async (ItemRequest request, RegistreDbContext db, CurrentMember current) =>
+        items.MapPost("/", async (ItemRequest request, RegistreDbContext db, CurrentMember current, Ledger ledger) =>
         {
-            await current.RequireAsync(Permissions.InventoryManage);
-            var item = new Item { Name = "" };
-            await ApplyAsync(db, item, request);
-            db.Items.Add(item);
-            await db.SaveChangesAsync();
-            return new { item.Id };
+            var actor = await current.RequireAsync(Permissions.InventoryManage);
+            return await ledger.WriteAsync(async () =>
+            {
+                var item = new Item { Name = "" };
+                await ApplyAsync(db, item, request);
+                db.Items.Add(item);
+                await db.SaveChangesAsync();
+                await NoteAsync(ledger, actor, item,
+                    $"Marchandise créée : achat {Figure(item.BuyPrice)}, vente {Figure(item.SellPrice)}, " +
+                    $"participation {Figure(item.ContributionValue)}");
+                await SetStockAsync(current, ledger, actor, item, request);
+                return new { item.Id };
+            });
         });
 
-        items.MapPut("/{id:int}", async (int id, ItemRequest request, RegistreDbContext db, CurrentMember current) =>
+        items.MapPut("/{id:int}", async (
+            int id, ItemRequest request, RegistreDbContext db, CurrentMember current, Ledger ledger) =>
         {
-            await current.RequireAsync(Permissions.InventoryManage);
-            var item = await db.Items.FindAsync(id) ?? throw RegistreException.NotFound();
-            await ApplyAsync(db, item, request);
-            await db.SaveChangesAsync();
-            return new { item.Id };
+            var actor = await current.RequireAsync(Permissions.InventoryManage);
+            return await ledger.WriteAsync(async () =>
+            {
+                var item = await db.Items.FindAsync(id) ?? throw RegistreException.NotFound();
+                var before = await DescribeAsync(db, item);
+                await ApplyAsync(db, item, request);
+                var changes = before.Zip(await DescribeAsync(db, item))
+                    .Where(pair => pair.First.Value != pair.Second.Value)
+                    .Select(pair => $"{pair.First.Label} : {pair.First.Value} → {pair.Second.Value}")
+                    .ToList();
+                if (changes.Count > 0) await NoteAsync(ledger, actor, item, string.Join(" ; ", changes));
+                await SetStockAsync(current, ledger, actor, item, request);
+                return new { item.Id };
+            });
         });
 
-        items.MapPost("/classify", async (ClassifyRequest request, RegistreDbContext db, CurrentMember current) =>
+        items.MapPost("/classify", async (
+            ClassifyRequest request, RegistreDbContext db, CurrentMember current, Ledger ledger) =>
         {
-            await current.RequireAsync(Permissions.InventoryManage);
+            var actor = await current.RequireAsync(Permissions.InventoryManage);
             await CheckCategoryAsync(db, request.CategoryId);
             var ids = request.ItemIds ?? [];
-            foreach (var item in await db.Items.Where(i => ids.Contains(i.Id)).ToListAsync())
-                item.CategoryId = request.CategoryId;
-            await db.SaveChangesAsync();
-            return Results.NoContent();
+            return await ledger.WriteAsync(async () =>
+            {
+                var target = await CategoryNameAsync(db, request.CategoryId);
+                foreach (var item in await db.Items.Where(i => ids.Contains(i.Id)).ToListAsync())
+                {
+                    if (item.CategoryId == request.CategoryId) continue;
+                    var former = await CategoryNameAsync(db, item.CategoryId);
+                    item.CategoryId = request.CategoryId;
+                    await NoteAsync(ledger, actor, item, $"Catégorie : {former} → {target}");
+                }
+                return Results.NoContent();
+            });
         });
 
         items.MapPost("/{id:int}/archive", async (int id, RegistreDbContext db, CurrentMember current, Ledger ledger) =>
         {
-            await current.RequireAsync(Permissions.InventoryManage);
+            var actor = await current.RequireAsync(Permissions.InventoryManage);
             return await ledger.WriteAsync(async () =>
             {
                 var item = await db.Items.FindAsync(id) ?? throw RegistreException.NotFound();
                 if (!item.Archived && item.Quantity > 0)
                     throw RegistreException.Conflict("Videz les réserves avant de rayer cette marchandise.");
                 item.Archived = !item.Archived;
+                await NoteAsync(ledger, actor, item,
+                    item.Archived ? "Marchandise rayée" : "Marchandise rétablie");
                 return new { item.Id };
             });
         });
@@ -236,6 +266,50 @@ public static class InventoryEndpoints
         category.Name = Check.Name(request.Name, "Nom de la catégorie");
     }
 
+    private static Task NoteAsync(Ledger ledger, Member actor, Item item, string note) =>
+        ledger.RecordAsync(new Movement
+        {
+            Kind = MovementKind.ItemChange,
+            RecordedById = actor.Id,
+            ItemId = item.Id,
+            Reason = note,
+        });
+
+    private static async Task<(string Label, string Value)[]> DescribeAsync(RegistreDbContext db, Item item) =>
+    [
+        ("Nom", item.Name),
+        ("Catégorie", await CategoryNameAsync(db, item.CategoryId)),
+        ("Prix d'achat", Figure(item.BuyPrice)),
+        ("Prix de vente", Figure(item.SellPrice)),
+        ("Participation", Figure(item.ContributionValue)),
+    ];
+
+    private static async Task<string> CategoryNameAsync(RegistreDbContext db, int? categoryId) =>
+        categoryId is null ? "Sans catégorie" : (await db.Categories.FindAsync(categoryId))!.Name;
+
+    private static string Figure(decimal value) =>
+        value.ToString("0.##", CultureInfo.InvariantCulture).Replace('.', ',');
+
+    /// <summary>A new figure typed on the leaf of a ware is a correction like any other, and written as one.</summary>
+    private static async Task SetStockAsync(
+        CurrentMember current, Ledger ledger, Member actor, Item item, ItemRequest request)
+    {
+        if (request.Quantity is not { } quantity || quantity == request.SeenQuantity) return;
+        await current.RequireAsync(Permissions.InventoryAdjust);
+        Check.Quantity(quantity);
+        if (item.Quantity != request.SeenQuantity)
+            throw RegistreException.Conflict("Les réserves ont changé entre-temps : rouvrez la fiche.");
+
+        await ledger.RecordAsync(new Movement
+        {
+            Kind = MovementKind.Adjustment,
+            RecordedById = actor.Id,
+            ItemId = item.Id,
+            Quantity = quantity - item.Quantity,
+            Reason = "Stock actuel saisi sur la fiche",
+        });
+    }
+
     private static async Task CheckCategoryAsync(RegistreDbContext db, int? categoryId)
     {
         if (categoryId is not null && !await db.Categories.AnyAsync(c => c.Id == categoryId))
@@ -247,7 +321,6 @@ public static class InventoryEndpoints
         await CheckCategoryAsync(db, request.CategoryId);
         item.Name = Check.Name(request.Name, "Nom");
         item.CategoryId = request.CategoryId;
-        item.Unit = Check.Text(request.Unit);
         item.BuyPrice = Check.Amount(request.BuyPrice, "Prix d'achat", Check.MaxPrice);
         item.SellPrice = Check.Amount(request.SellPrice, "Prix de vente", Check.MaxPrice);
         item.ContributionValue = Check.Amount(request.ContributionValue, "Valeur de participation", Check.MaxPrice);

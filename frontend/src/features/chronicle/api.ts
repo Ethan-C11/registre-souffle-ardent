@@ -12,6 +12,7 @@ export type MovementKind =
   | 'servicePaid'
   | 'expense'
   | 'salary'
+  | 'itemChange'
 
 export type Movement = {
   id: number
@@ -40,6 +41,7 @@ export const KIND_LABELS: Record<MovementKind, string> = {
   servicePaid: 'Prestation payée',
   expense: 'Note de frais',
   salary: 'Salaire',
+  itemChange: 'Fiche',
 }
 
 export function useMovements(filters: MovementFilters) {

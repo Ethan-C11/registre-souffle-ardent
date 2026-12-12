@@ -39,7 +39,7 @@ cd frontend && npm test && npm run build
 
 | Sujet | Règle |
 |---|---|
-| Rôles | **Admin** peut tout. **Propriétaire** tient les entrées et sorties, les tickets, les notes de frais et les membres. **Membre** ne voit que les participations. L'Admin peut amender ces rôles ou en créer. Nul ne peut accorder un privilège qu'il n'a pas, ni toucher à un rôle qui le dépasse. |
+| Rôles | **Admin** peut tout. **Propriétaire** tient les entrées et sorties, les tickets, les notes de frais et les membres. **Membre** ne voit que les participations. L'Admin peut modifier ces rôles ou en créer. Nul ne peut accorder un privilège qu'il n'a pas, ni toucher à un rôle qui le dépasse. |
 | Participation | Un apport vaut les septims versés plus la quantité × la valeur de participation au jour de l'apport. Un retrait la diminue. |
 | Catégories | Les marchandises se rangent par catégories numérotées en chiffres romains. En rayer une laisse ses marchandises « sans catégorie ». |
 | Tickets | Stocks et coffres ne bougent que lorsqu'un ticket est **honoré**, et ne descendent jamais sous zéro. Un ticket porte sa date (jamais future) : c'est elle qui décide de la semaine où il compte. |

@@ -29,7 +29,6 @@ public class Item
     public required string Name { get; set; }
     public int? CategoryId { get; set; }
     public Category? Category { get; set; }
-    public string Unit { get; set; } = "";
     public int Quantity { get; set; }
     public decimal BuyPrice { get; set; }
     public decimal SellPrice { get; set; }
@@ -57,6 +56,8 @@ public enum MovementKind
     ServicePaid,
     Expense,
     Salary,
+    /// <summary>A change to the leaf of a ware: nothing moves, the annotation says what was rewritten.</summary>
+    ItemChange,
 }
 
 /// <summary>One line of the ledger. Quantity, Gold and Value are signed from the clan's point of view.</summary>

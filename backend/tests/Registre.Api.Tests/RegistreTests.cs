@@ -110,6 +110,55 @@ public class RegistreTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_stock_typed_on_a_ware_is_written_as_a_correction()
+    {
+        object Leaf(int quantity, int seen) => new
+        {
+            name = "Lingot d'or",
+            buyPrice = 1,
+            sellPrice = 2,
+            contributionValue = 2,
+            quantity,
+            seenQuantity = seen,
+        };
+        var id = (await Chief.Post("/api/items", Leaf(12, 0))).Id();
+
+        Assert.Equal(HttpStatusCode.Conflict, (await Chief.PutAsJsonAsync($"/api/items/{id}", Leaf(3, 5))).StatusCode);
+        (await Chief.PutAsJsonAsync($"/api/items/{id}", Leaf(9, 12))).EnsureSuccessStatusCode();
+        (await Chief.PutAsJsonAsync($"/api/items/{id}", Leaf(9, 9))).EnsureSuccessStatusCode();
+
+        Assert.Equal(9, (await Chief.Get("/api/items"))[0].GetProperty("quantity").GetInt32());
+        var written = (await Chief.Get("/api/movements")).EnumerateArray()
+            .Where(m => m.GetProperty("kind").GetString() == "adjustment")
+            .Select(m => m.GetProperty("quantity").GetInt32());
+        Assert.Equal([-3, 12], written);
+    }
+
+    [Fact]
+    public async Task Every_change_to_a_ware_is_written_in_the_chronicle()
+    {
+        object Leaf(string name, decimal sell) => new { name, buyPrice = 1, sellPrice = sell, contributionValue = 2 };
+        var id = (await Chief.Post("/api/items", Leaf("Ambre", 2))).Id();
+        var category = (await Chief.Post("/api/categories", new { number = 77, name = "Gemmes" })).Id();
+
+        (await Chief.PutAsJsonAsync($"/api/items/{id}", Leaf("Ambre brut", 2.5m))).EnsureSuccessStatusCode();
+        (await Chief.PutAsJsonAsync($"/api/items/{id}", Leaf("Ambre brut", 2.5m))).EnsureSuccessStatusCode();
+        await Chief.Post("/api/items/classify", new { itemIds = new[] { id }, categoryId = category });
+        await Chief.Post($"/api/items/{id}/archive");
+
+        var notes = (await Chief.Get("/api/movements")).EnumerateArray()
+            .Select(m => m.GetProperty("reason").GetString()!).Reverse();
+        Assert.Equal(
+            [
+                "Marchandise créée : achat 1, vente 2, participation 2",
+                "Nom : Ambre → Ambre brut ; Prix de vente : 2 → 2,5",
+                "Catégorie : Sans catégorie → Gemmes",
+                "Marchandise rayée",
+            ],
+            notes);
+    }
+
+    [Fact]
     public async Task Entries_can_be_amended_with_their_lines()
     {
         var iron = await WareAsync();
