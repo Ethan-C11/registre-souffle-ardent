@@ -150,6 +150,8 @@ public class RecurringOrder
     public int IntervalDays { get; set; }
     public DateOnly NextDate { get; set; }
     public bool Active { get; set; } = true;
+    /// <summary>Seen by admins only; carrying it out writes no ticket.</summary>
+    public bool IsOffBook { get; set; }
     public List<RecurringOrderLine> Lines { get; set; } = [];
 }
 

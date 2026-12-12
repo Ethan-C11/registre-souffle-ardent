@@ -10,7 +10,8 @@ public record OrderRequest(
     List<LineRequest> Lines);
 public record RecurringOrderRequest(
     string Label, TradeType Type, string Counterparty, string? Notes, int IntervalDays,
-    DateOnly NextDate, bool Active, List<LineRequest> Lines, DateOnly? SeenNextDate = null);
+    DateOnly NextDate, bool Active, List<LineRequest> Lines, DateOnly? SeenNextDate = null, bool IsOffBook = false);
+public record OffBookOrderRequest(TradeType Type, List<LineRequest> Lines);
 
 public record LineDto(int? ItemId, string Label, string? Item, int Quantity, decimal UnitPrice);
 public record OrderDto(
@@ -19,7 +20,7 @@ public record OrderDto(
     int? RecurringOrderId, string? RecurringLabel, decimal Total, IReadOnlyList<LineDto> Lines);
 public record RecurringOrderDto(
     int Id, string Label, TradeType Type, string Counterparty, string Notes, int IntervalDays,
-    DateOnly NextDate, bool Active, decimal Total, IReadOnlyList<LineDto> Lines);
+    DateOnly NextDate, bool Active, bool IsOffBook, decimal Total, IReadOnlyList<LineDto> Lines);
 
 public static class OrderEndpoints
 {
@@ -83,6 +84,19 @@ public static class OrderEndpoints
             });
         });
 
+        // Carried out at once and never written: there is no open ticket to come back to.
+        orders.MapPost("/off-book", async (
+            OffBookOrderRequest request, RegistreDbContext db, CurrentMember current, Ledger ledger) =>
+        {
+            await current.RequireAdminAsync();
+            return await ledger.WriteAsync(async () =>
+            {
+                var lines = await CheckLinesAsync(db, request.Type, request.Lines);
+                await CarryOutOffBookAsync(ledger, request.Type, lines.Select(l => (l.ItemId, l.Quantity, l.UnitPrice)));
+                return Results.NoContent();
+            });
+        });
+
         orders.MapPost("/{id:int}/fulfill", async (
             int id, RegistreDbContext db, CurrentMember current, Ledger ledger, Calendar calendar) =>
         {
@@ -134,12 +148,13 @@ public static class OrderEndpoints
 
         recurring.MapGet("/", async (RegistreDbContext db, CurrentMember current) =>
         {
-            await current.RequireAsync(Permissions.RegisterView);
+            var viewer = await current.RequireAsync(Permissions.RegisterView);
             var found = await db.RecurringOrders.Include(o => o.Lines).ThenInclude(l => l.Item)
+                .Where(o => viewer.Rank.IsFounder || !o.IsOffBook)
                 .OrderByDescending(o => o.Active).ThenBy(o => o.NextDate)
                 .ToListAsync();
             return found.Select(o => new RecurringOrderDto(
-                o.Id, o.Label, o.Type, o.Counterparty, o.Notes, o.IntervalDays, o.NextDate, o.Active,
+                o.Id, o.Label, o.Type, o.Counterparty, o.Notes, o.IntervalDays, o.NextDate, o.Active, o.IsOffBook,
                 o.Lines.Sum(l => l.Quantity * l.UnitPrice),
                 o.Lines.Select(l => new LineDto(l.ItemId, l.Label, l.Item?.Name, l.Quantity, l.UnitPrice)).ToList()));
         });
@@ -147,6 +162,7 @@ public static class OrderEndpoints
         recurring.MapPost("/", async (RecurringOrderRequest request, RegistreDbContext db, CurrentMember current) =>
         {
             await current.RequireAsync(Permissions.OrdersManage);
+            if (request.IsOffBook) await current.RequireAdminAsync();
             var order = new RecurringOrder { Label = "", Counterparty = "" };
             await ApplyAsync(db, order, request);
             db.RecurringOrders.Add(order);
@@ -157,10 +173,11 @@ public static class OrderEndpoints
         recurring.MapPut("/{id:int}", async (
             int id, RecurringOrderRequest request, RegistreDbContext db, CurrentMember current, Ledger ledger) =>
         {
-            await current.RequireAsync(Permissions.OrdersManage);
+            var actor = await current.RequireAsync(Permissions.OrdersManage);
+            if (request.IsOffBook) await current.RequireAdminAsync();
             return await ledger.WriteAsync(async () =>
             {
-                var order = await LoadRecurringAsync(db, id);
+                var order = await LoadRecurringAsync(db, id, actor);
                 // A leaf opened before a ticket was drawn up would otherwise bring its date back.
                 if (request.SeenNextDate != order.NextDate)
                     throw RegistreException.Conflict("L'échéance a changé entre-temps : refermez ce feuillet et rouvrez-le.");
@@ -171,8 +188,8 @@ public static class OrderEndpoints
 
         recurring.MapDelete("/{id:int}", async (int id, RegistreDbContext db, CurrentMember current) =>
         {
-            await current.RequireAsync(Permissions.OrdersManage);
-            db.RecurringOrders.Remove(await LoadRecurringAsync(db, id));
+            var actor = await current.RequireAsync(Permissions.OrdersManage);
+            db.RecurringOrders.Remove(await LoadRecurringAsync(db, id, actor));
             await db.SaveChangesAsync();
             return Results.NoContent();
         });
@@ -184,8 +201,16 @@ public static class OrderEndpoints
             var actor = await current.RequireAsync(Permissions.OrdersManage);
             return await ledger.WriteAsync(async () =>
             {
-                var template = await LoadRecurringAsync(db, id);
+                var template = await LoadRecurringAsync(db, id, actor);
                 if (!template.Active) throw RegistreException.Conflict("Cette commande récurrente est suspendue.");
+
+                if (template.IsOffBook)
+                {
+                    await CarryOutOffBookAsync(ledger, template.Type,
+                        template.Lines.Select(l => (l.ItemId, l.Quantity, l.UnitPrice)));
+                    template.NextDate = template.NextDate.AddDays(template.IntervalDays);
+                    return Results.NoContent();
+                }
 
                 var order = new Order
                 {
@@ -209,7 +234,7 @@ public static class OrderEndpoints
                 db.Orders.Add(order);
                 template.NextDate = template.NextDate.AddDays(template.IntervalDays);
                 await db.SaveChangesAsync();
-                return new { order.Id };
+                return Results.Ok(new { order.Id });
             });
         });
     }
@@ -243,10 +268,19 @@ public static class OrderEndpoints
         return order;
     }
 
-    private static async Task<RecurringOrder> LoadRecurringAsync(RegistreDbContext db, int id) =>
+    /// <summary>To anyone but an admin, an off-book recurring order does not exist.</summary>
+    private static async Task<RecurringOrder> LoadRecurringAsync(RegistreDbContext db, int id, Member actor) =>
         await db.RecurringOrders.Include(o => o.Lines)
-            .SingleOrDefaultAsync(o => o.Id == id)
+            .SingleOrDefaultAsync(o => o.Id == id && (actor.Rank.IsFounder || !o.IsOffBook))
         ?? throw RegistreException.NotFound();
+
+    private static async Task CarryOutOffBookAsync(
+        Ledger ledger, TradeType type, IEnumerable<(int? ItemId, int Quantity, decimal UnitPrice)> lines)
+    {
+        var sign = type.BringsCoin() ? 1 : -1;
+        foreach (var (itemId, quantity, unitPrice) in lines)
+            await ledger.ApplyOffBookAsync(itemId, itemId is null ? 0 : -sign * quantity, sign * quantity * unitPrice);
+    }
 
     /// <summary>Sales and purchases name wares; services are described in words.</summary>
     private static async Task<List<LineRequest>> CheckLinesAsync(
@@ -284,6 +318,7 @@ public static class OrderEndpoints
         order.IntervalDays = request.IntervalDays;
         order.NextDate = Calendar.Check(request.NextDate);
         order.Active = request.Active;
+        order.IsOffBook = request.IsOffBook;
         order.Lines = (await CheckLinesAsync(db, request.Type, request.Lines))
             .Select(l => new RecurringOrderLine
             {

@@ -79,6 +79,47 @@ public class SecurityTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Off_book_tickets_and_recurring_orders_stay_between_admins()
+    {
+        var ware = await WareAsync();
+        await Chief.Post("/api/off-book", new { quantity = 0, gold = 100 });
+        var lines = new[] { new { itemId = ware, quantity = 4, unitPrice = 5 } };
+        var owner = await _clan.EnrolAsync("Delphine", "Propriétaire");
+        object Recurring(bool offBook) => new
+        {
+            label = "Contrebande",
+            type = "purchase",
+            counterparty = "Alvor",
+            intervalDays = 7,
+            nextDate = "2026-01-05",
+            seenNextDate = "2026-01-05",
+            active = true,
+            isOffBook = offBook,
+            lines,
+        };
+
+        await Chief.Post("/api/orders/off-book", new { type = "purchase", lines });
+        var id = (await Chief.Post("/api/recurring-orders", Recurring(true))).Id();
+
+        // The owner manages tickets, yet sees nothing of it and cannot do the same.
+        Assert.Empty((await owner.Get("/api/recurring-orders")).EnumerateArray());
+        Assert.Equal(HttpStatusCode.NotFound, await PostStatusAsync($"/api/recurring-orders/{id}/generate", client: owner));
+        Assert.Equal(HttpStatusCode.NotFound, (await owner.DeleteAsync($"/api/recurring-orders/{id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await owner.PutAsJsonAsync($"/api/recurring-orders/{id}", Recurring(false))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, await PostStatusAsync("/api/recurring-orders", Recurring(true), owner));
+        Assert.Equal(HttpStatusCode.Forbidden,
+            await PostStatusAsync("/api/orders/off-book", new { type = "sale", lines }, owner));
+
+        await Chief.Post($"/api/recurring-orders/{id}/generate");
+
+        Assert.Equal(60, (await Chief.Get("/api/treasury")).GetProperty("gold").GetDecimal());
+        Assert.Equal(8, (await Chief.Get("/api/items"))[0].GetProperty("quantity").GetInt32());
+        Assert.Equal("2026-01-12", (await Chief.Get("/api/recurring-orders"))[0].GetProperty("nextDate").GetString());
+        foreach (var url in new[] { "/api/orders", "/api/movements", "/api/suppliers", "/api/clients" })
+            Assert.Empty((await Chief.Get(url)).EnumerateArray());
+    }
+
+    [Fact]
     public async Task An_outdated_recurring_order_leaf_is_refused()
     {
         var ware = await WareAsync();

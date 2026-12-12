@@ -444,6 +444,9 @@ namespace Registre.Api.Data.Migrations
                     b.Property<int>("IntervalDays")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("IsOffBook")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Label")
                         .IsRequired()
                         .HasColumnType("text");
