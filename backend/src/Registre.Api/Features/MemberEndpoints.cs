@@ -17,6 +17,8 @@ public record MemberDto(
 
 public record ParticipationDto(int Id, string Name, string Rank, decimal Contribution);
 public record ParticipationRequest(decimal Amount, string? Reason, bool Secret);
+public record SupplyRequest(
+    int ItemId, int Quantity, bool AddToStock, bool CountInParticipation, string? Reason, bool Secret);
 public record SupplyDto(string Item, int Quantity);
 
 public static class MemberEndpoints
@@ -39,19 +41,56 @@ public static class MemberEndpoints
         api.MapGet("/participations/{id:int}/supplies", async (int id, RegistreDbContext db, CurrentMember current) =>
         {
             await current.RequireTabAsync(Tabs.Participations);
-            var written = await db.Movements
-                .Where(m => m.MemberId == id && m.ItemId != null)
-                .GroupBy(m => m.Item!.Name)
-                .Select(g => new SupplyDto(g.Key, g.Sum(m => m.Quantity)))
-                .ToListAsync();
-            var carried = await db.CarriedSupplies.Where(c => c.MemberId == id)
-                .Select(c => new SupplyDto(c.Item.Name, c.Quantity))
-                .ToListAsync();
-            return written.Concat(carried)
-                .GroupBy(s => s.Item)
-                .Select(g => new SupplyDto(g.Key, g.Sum(s => s.Quantity)))
-                .Where(s => s.Quantity != 0)
-                .OrderBy(s => s.Item);
+            return await SuppliesAsync(db, id);
+        });
+
+        // Wares added to or taken from what a member brought; the stock and their share follow only if asked.
+        api.MapPost("/participations/{id:int}/supplies", async (
+            int id, SupplyRequest request, RegistreDbContext db, CurrentMember current, Ledger ledger) =>
+        {
+            var actor = await current.RequireAdminAsync();
+            var quantity = request.Quantity;
+            if (quantity is < -Check.MaxQuantity or > Check.MaxQuantity)
+                throw RegistreException.Invalid("Quantité : nombre trop grand ou invalide.");
+            if (quantity == 0) throw RegistreException.Invalid("Rien à corriger.");
+            var reason = Check.Text(request.Reason);
+
+            return await ledger.WriteAsync(async () =>
+            {
+                var member = await db.Members.SingleOrDefaultAsync(m => m.Id == id && m.LeftAt == null)
+                    ?? throw RegistreException.Invalid("Ce membre ne figure pas au registre.");
+                var item = await db.Items.FindAsync(request.ItemId)
+                    ?? throw RegistreException.Invalid("Marchandise inconnue.");
+                var brought = (await SuppliesAsync(db, id)).SingleOrDefault(s => s.Item == item.Name)?.Quantity ?? 0;
+                if (brought + quantity < 0 && quantity < 0)
+                    throw RegistreException.Conflict($"{member.Name} n'a pas fourni autant de « {item.Name} ».");
+
+                var line = new Movement
+                {
+                    Kind = request.AddToStock ? MovementKind.Adjustment : MovementKind.Participation,
+                    MemberId = id,
+                    RecordedById = actor.Id,
+                    ItemId = request.AddToStock ? item.Id : null,
+                    Quantity = request.AddToStock ? quantity : 0,
+                    Value = request.CountInParticipation ? quantity * item.ContributionValue : 0,
+                    // Without a ware on the line, the remark says which one it was.
+                    Reason = request.AddToStock
+                        ? reason
+                        : $"{quantity:+0;-0} {item.Name}{(reason.Length == 0 ? "" : $" : {reason}")}",
+                };
+                if (request.Secret)
+                {
+                    member.CarriedContribution += line.Value;
+                    await ledger.CarrySupplyAsync(id, item.Id, quantity);
+                    await ledger.ApplyOffBookAsync(line);
+                }
+                else
+                {
+                    if (!request.AddToStock) await ledger.CarrySupplyAsync(id, item.Id, quantity);
+                    await ledger.RecordAsync(line);
+                }
+                return Results.NoContent();
+            });
         });
 
         // A participation set by hand, written in the register or kept from it.
@@ -243,6 +282,24 @@ public static class MemberEndpoints
             await db.SaveChangesAsync();
             return Results.NoContent();
         });
+    }
+
+    private static async Task<List<SupplyDto>> SuppliesAsync(RegistreDbContext db, int memberId)
+    {
+        var written = await db.Movements
+            .Where(m => m.MemberId == memberId && m.ItemId != null)
+            .GroupBy(m => m.Item!.Name)
+            .Select(g => new SupplyDto(g.Key, g.Sum(m => m.Quantity)))
+            .ToListAsync();
+        var carried = await db.CarriedSupplies.Where(c => c.MemberId == memberId)
+            .Select(c => new SupplyDto(c.Item.Name, c.Quantity))
+            .ToListAsync();
+        return written.Concat(carried)
+            .GroupBy(s => s.Item)
+            .Select(g => new SupplyDto(g.Key, g.Sum(s => s.Quantity)))
+            .Where(s => s.Quantity != 0)
+            .OrderBy(s => s.Item)
+            .ToList();
     }
 
     private static async Task<Dictionary<int, decimal>> ContributionsAsync(RegistreDbContext db)

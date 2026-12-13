@@ -83,16 +83,20 @@ public class Ledger(RegistreDbContext db)
         {
             (await db.Members.FindAsync(own.Key))!.CarriedContribution += own.Sum(m => m.Value);
             foreach (var wares in own.Where(m => m.ItemId != null && m.Quantity != 0).GroupBy(m => m.ItemId!.Value))
-            {
-                var carried = await db.CarriedSupplies
-                    .SingleOrDefaultAsync(c => c.MemberId == own.Key && c.ItemId == wares.Key);
-                if (carried is null)
-                    db.CarriedSupplies.Add(carried = new CarriedSupply { MemberId = own.Key, ItemId = wares.Key });
-                carried.Quantity += wares.Sum(m => m.Quantity);
-            }
+                await CarrySupplyAsync(own.Key, wares.Key, wares.Sum(m => m.Quantity));
         }
 
         db.Movements.RemoveRange(lines);
+    }
+
+    /// <summary>Notes wares a member brought that no line of the ledger accounts for.</summary>
+    public async Task CarrySupplyAsync(int memberId, int itemId, int quantity)
+    {
+        var carried = await db.CarriedSupplies
+            .SingleOrDefaultAsync(c => c.MemberId == memberId && c.ItemId == itemId);
+        if (carried is null)
+            db.CarriedSupplies.Add(carried = new CarriedSupply { MemberId = memberId, ItemId = itemId });
+        carried.Quantity += quantity;
     }
 
     /// <summary>Erases lines and what they did. Must be called inside <see cref="WriteAsync{T}"/>.</summary>

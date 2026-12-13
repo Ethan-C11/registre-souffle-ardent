@@ -108,6 +108,22 @@ export function useSupplies(memberId: number) {
   })
 }
 
+export type SupplyInput = {
+  memberId: number
+  itemId: number
+  quantity: number
+  addToStock: boolean
+  countInParticipation: boolean
+  reason: string
+  secret: boolean
+}
+
+export function useChangeSupply() {
+  return useRegisterMutation(({ memberId, ...input }: SupplyInput) =>
+    http.post(`/participations/${memberId}/supplies`, input),
+  )
+}
+
 export function useSetParticipation() {
   return useRegisterMutation(({ memberId, ...input }: { memberId: number; amount: number; reason: string; secret: boolean }) =>
     http.post(`/participations/${memberId}`, input),

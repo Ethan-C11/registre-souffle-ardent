@@ -7,6 +7,7 @@ import { useStatus } from '@/features/auth/api'
 import { useParticipations, type Participation } from '@/features/members/api'
 import { ParticipationFolio } from '@/features/members/ParticipationFolio'
 import { Supplies } from '@/features/members/Supplies'
+import { SupplyFolio } from '@/features/members/SupplyFolio'
 import { septims } from '@/lib/format'
 
 export function ParticipationsPage() {
@@ -14,12 +15,14 @@ export function ParticipationsPage() {
   const isAdmin = useStatus().data?.member?.isAdmin
   const [editing, setEditing] = useState<Participation | null>(null)
   const [opened, setOpened] = useState<number | null>(null)
+  const [supplying, setSupplying] = useState<Participation | null>(null)
 
   return (
     <>
       <PageHeader title="Les Participations" motto="Ce que chacun a apporté au clan." />
 
       {editing && <ParticipationFolio key={editing.id} member={editing} onClose={() => setEditing(null)} />}
+      {supplying && <SupplyFolio key={supplying.id} member={supplying} onClose={() => setSupplying(null)} />}
 
       <QueryView query={participations}>
         {(all) => (
@@ -61,6 +64,11 @@ export function ParticipationsPage() {
                     <tr>
                       <td colSpan={4}>
                         <Supplies memberId={participation.id} />
+                        {isAdmin && (
+                          <Button variant="link" size="sm" onClick={() => setSupplying(participation)}>
+                            Ajouter ou retirer
+                          </Button>
+                        )}
                       </td>
                     </tr>
                   )}

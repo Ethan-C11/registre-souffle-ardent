@@ -128,6 +128,35 @@ public class FeatureTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_admin_corrects_the_wares_a_member_brought()
+    {
+        var ware = await WareAsync();
+        var owner = await _clan.EnrolAsync("Delphine", "Propriétaire");
+        var me = (await Chief.Get("/api/auth/status")).GetProperty("member").Id();
+        var url = $"/api/participations/{me}/supplies";
+        object Change(int quantity, bool addToStock = false, bool count = false, bool secret = false) =>
+            new { itemId = ware, quantity, addToStock, countInParticipation = count, secret };
+        async Task<(int Brought, int Stock, decimal Share)> StateAsync() => (
+            (await Chief.Get(url)).EnumerateArray().Sum(s => s.GetProperty("quantity").GetInt32()),
+            (await Chief.Get("/api/items")).EnumerateArray().Single(i => i.Id() == ware).GetProperty("quantity").GetInt32(),
+            Number((await Chief.Get("/api/participations")).EnumerateArray().Single(p => p.Id() == me), "contribution"));
+
+        await Chief.Post(url, Change(10));
+        Assert.Equal((10, 1000, 0m), await StateAsync());
+        await Chief.Post(url, Change(5, addToStock: true, count: true));
+        Assert.Equal((15, 1005, 35m), await StateAsync());
+        await Chief.Post(url, Change(-2, addToStock: true, count: true, secret: true));
+        Assert.Equal((13, 1003, 21m), await StateAsync());
+        await Chief.Post(url, Change(-3, count: true));
+        Assert.Equal((10, 1003, 0m), await StateAsync());
+
+        Assert.Equal(HttpStatusCode.Conflict, (await Chief.PostAsJsonAsync(url, Change(-11))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await owner.PostAsJsonAsync(url, Change(1))).StatusCode);
+        await Chief.Post("/api/movements/purge", new { confirmation = "PURGER" });
+        Assert.Equal((10, 1003, 0m), await StateAsync());
+    }
+
+    [Fact]
     public async Task A_purge_empties_the_chronicle_and_keeps_coffers_stock_and_shares()
     {
         var ware = await WareAsync();
