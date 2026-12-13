@@ -17,6 +17,7 @@ public class RegistreDbContext(DbContextOptions<RegistreDbContext> options) : Db
     public DbSet<TaxBracket> TaxBrackets => Set<TaxBracket>();
     public DbSet<TaxSector> TaxSectors => Set<TaxSector>();
     public DbSet<TaxRecord> TaxRecords => Set<TaxRecord>();
+    public DbSet<WeekCharge> WeekCharges => Set<WeekCharge>();
     public DbSet<ClanSettings> Settings => Set<ClanSettings>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
@@ -32,6 +33,7 @@ public class RegistreDbContext(DbContextOptions<RegistreDbContext> options) : Db
         model.Entity<Member>().HasIndex(m => m.Login).IsUnique();
         model.Entity<Item>().HasIndex(i => i.Name).IsUnique();
         model.Entity<TaxRecord>().HasIndex(t => t.WeekStart).IsUnique();
+        model.Entity<WeekCharge>().HasIndex(c => c.WeekStart).IsUnique();
         model.Entity<Movement>().HasIndex(m => m.OccurredAt);
 
         model.Entity<Member>().HasOne(m => m.Rank).WithMany().OnDelete(DeleteBehavior.Restrict);
@@ -43,6 +45,8 @@ public class RegistreDbContext(DbContextOptions<RegistreDbContext> options) : Db
         model.Entity<Order>().HasOne(o => o.RecurringOrder).WithMany().OnDelete(DeleteBehavior.SetNull);
         model.Entity<Order>().HasOne(o => o.Client).WithMany().OnDelete(DeleteBehavior.SetNull);
         model.Entity<Order>().HasOne(o => o.Handler).WithMany().OnDelete(DeleteBehavior.Restrict);
+        model.Entity<Order>().HasOne(o => o.Contributor).WithMany().OnDelete(DeleteBehavior.Restrict);
+        model.Entity<RecurringOrder>().HasOne(o => o.Contributor).WithMany().OnDelete(DeleteBehavior.SetNull);
         model.Entity<Item>().HasOne(i => i.Category).WithMany().OnDelete(DeleteBehavior.SetNull);
         model.Entity<ExpenseNote>().HasOne(e => e.Member).WithMany().OnDelete(DeleteBehavior.Restrict);
         model.Entity<ExpenseNote>().HasOne(e => e.DecidedBy).WithMany().OnDelete(DeleteBehavior.Restrict);

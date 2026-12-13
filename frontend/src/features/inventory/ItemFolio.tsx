@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Folio } from '@/components/Folio'
 import { Field, Input, MoneyInput, Select } from '@/components/ui/fields'
 import { useCan } from '@/features/auth/api'
+import { ContributorField } from '@/features/members/ContributorField'
 import { roman } from '@/lib/format'
 import { useCategories, useSaveItem, type Item } from './api'
 
@@ -15,6 +16,8 @@ export function ItemFolio({ item, categoryId, onClose }: ItemFolioProps) {
   const [category, setCategory] = useState(String((item ? item.categoryId : categoryId) ?? ''))
   const [seenQuantity] = useState(item?.quantity ?? 0)
   const [quantity, setQuantity] = useState(String(seenQuantity))
+  const [contributorId, setContributorId] = useState('')
+  const bringsWares = Number(quantity) > seenQuantity
   const [buyPrice, setBuyPrice] = useState(String(item?.buyPrice ?? ''))
   const [sellPrice, setSellPrice] = useState(String(item?.sellPrice ?? ''))
   const [contributionValue, setContributionValue] = useState(String(item?.contributionValue ?? ''))
@@ -34,6 +37,7 @@ export function ItemFolio({ item, categoryId, onClose }: ItemFolioProps) {
             categoryId: category ? Number(category) : null,
             quantity: Number(quantity),
             seenQuantity,
+            contributorId: bringsWares && contributorId ? Number(contributorId) : null,
             buyPrice: Number(buyPrice),
             sellPrice: Number(sellPrice),
             contributionValue: Number(contributionValue),
@@ -67,6 +71,7 @@ export function ItemFolio({ item, categoryId, onClose }: ItemFolioProps) {
           onChange={(e) => setQuantity(e.target.value)}
         />
       </Field>
+      {bringsWares && <ContributorField value={contributorId} onChange={setContributorId} />}
       <Field label="Prix d'achat (septims)">
         <MoneyInput required value={buyPrice} onChange={(e) => setBuyPrice(e.target.value)} />
       </Field>

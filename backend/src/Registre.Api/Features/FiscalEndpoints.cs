@@ -6,19 +6,24 @@ namespace Registre.Api.Features;
 
 public record BracketRequest(decimal From, decimal Rate);
 public record SectorRequest(int? Id, string Name, decimal Fee);
-public record ScaleRequest(List<BracketRequest> Brackets, List<SectorRequest> Sectors, int? SectorId);
-public record ScaleDto(IReadOnlyList<BracketRequest> Brackets, IReadOnlyList<SectorRequest> Sectors, int? SectorId);
+public record ScaleRequest(
+    List<BracketRequest> Brackets, List<SectorRequest> Sectors, int? SectorId, decimal? CitizenshipPrice = null);
+public record ChargeRequest(DateOnly WeekStart, decimal? Rent, int Citizens);
+public record ScaleDto(
+    IReadOnlyList<BracketRequest> Brackets, IReadOnlyList<SectorRequest> Sectors, int? SectorId,
+    decimal CitizenshipPrice);
 public record PaymentRequest(DateOnly WeekStart, int? SectorId, decimal Amount);
 
 public record TaxDto(
     int Id, DateOnly WeekStart, decimal Profit, decimal Taille, decimal Fee, string SectorName, decimal Amount,
-    DateTimeOffset PaidAt);
+    DateTimeOffset PaidAt, decimal Citizenship);
 public record TotalsDto(
     decimal Purchases, decimal Sales, decimal Expenses, decimal Salaries, decimal ServicesPaid,
     decimal ServicesRendered, decimal Result);
 public record SliceDto(decimal From, decimal? To, decimal Rate, decimal Taxable, decimal Tax);
 public record ForecastDto(
-    decimal Profit, IReadOnlyList<SliceDto> Slices, decimal Taille, int? SectorId, decimal Fee, decimal Total);
+    decimal Profit, IReadOnlyList<SliceDto> Slices, decimal Taille, int? SectorId, decimal Fee, decimal Total,
+    decimal? Rent, int Citizens, decimal CitizenshipPrice, decimal Citizenship);
 
 public record WeekDto(DateOnly WeekStart, DateOnly WeekEnd, TotalsDto Totals, ForecastDto Forecast, TaxDto? Payment);
 
@@ -38,12 +43,13 @@ public static class FiscalEndpoints
             RegistreDbContext db, CurrentMember current, Calendar calendar) =>
         {
             await current.RequireAsync(Permissions.RegisterView);
+            await current.RequireTabAsync(Tabs.Week);
             var monday = Calendar.WeekStartOf(start ?? calendar.Today);
             var totals = await TotalsAsync(db, calendar, monday);
 
             var payment = await db.TaxRecords.SingleOrDefaultAsync(t => t.WeekStart == monday);
             return new WeekDto(monday, monday.AddDays(6), totals,
-                await ForecastAsync(db, totals.Result, sectorId), payment is null ? null : ToDto(payment));
+                await ForecastAsync(db, monday, totals.Result, sectorId), payment is null ? null : ToDto(payment));
         });
 
         var scale = api.MapGroup("/tax-scale");
@@ -51,10 +57,34 @@ public static class FiscalEndpoints
         scale.MapGet("/", async (RegistreDbContext db, CurrentMember current) =>
         {
             await current.RequireAsync(Permissions.RegisterView);
+            await current.RequireTabAsync(Tabs.Week);
+            var settings = await db.Settings.SingleAsync();
             return new ScaleDto(
                 await db.TaxBrackets.OrderBy(b => b.From).Select(b => new BracketRequest(b.From, b.Rate)).ToListAsync(),
                 await db.TaxSectors.OrderBy(s => s.Name).Select(s => new SectorRequest(s.Id, s.Name, s.Fee)).ToListAsync(),
-                (await db.Settings.SingleAsync()).SectorId);
+                settings.SectorId, settings.CitizenshipPrice);
+        });
+
+        // The rent asked this week and the citizenships to pay, until the week is settled.
+        api.MapPut("/week/charges", async (
+            ChargeRequest request, RegistreDbContext db, CurrentMember current, Ledger ledger, Calendar calendar) =>
+        {
+            await current.RequireAsync(Permissions.TaxesManage);
+            var monday = Calendar.WeekStartOf(request.WeekStart);
+            if (monday > calendar.Today) throw RegistreException.Invalid("Cette semaine n'a pas commencé.");
+            var rent = request.Rent is { } asked ? Check.Amount(asked, "Loyer", Check.MaxGold) : (decimal?)null;
+            var citizens = Check.Quantity(request.Citizens);
+
+            return await ledger.WriteAsync(async () =>
+            {
+                if (await db.TaxRecords.AnyAsync(t => t.WeekStart == monday))
+                    throw RegistreException.Conflict("La taxe de cette semaine est déjà inscrite.");
+                var charge = await db.WeekCharges.SingleOrDefaultAsync(c => c.WeekStart == monday)
+                    ?? db.WeekCharges.Add(new WeekCharge { WeekStart = monday }).Entity;
+                charge.Rent = rent;
+                charge.Citizens = citizens;
+                return Results.NoContent();
+            });
         });
 
         // The whole scale is rewritten at once, so it can never be left half-changed.
@@ -75,8 +105,13 @@ public static class FiscalEndpoints
             if (brackets.Select(b => b.From).Distinct().Count() != brackets.Count)
                 throw RegistreException.Invalid("Deux tranches ne peuvent partir du même seuil.");
 
+            var price = request.CitizenshipPrice is { } wantedPrice
+                ? Check.Amount(wantedPrice, "Prix d'une citoyenneté", Check.MaxPrice)
+                : (decimal?)null;
+
             return await ledger.WriteAsync(async () =>
             {
+                if (price is not null) (await db.Settings.SingleAsync()).CitizenshipPrice = price.Value;
                 await db.TaxBrackets.ExecuteDeleteAsync();
                 db.TaxBrackets.AddRange(brackets.Select(b => new TaxBracket { From = b.From, Rate = b.Rate }));
 
@@ -102,6 +137,7 @@ public static class FiscalEndpoints
         taxes.MapGet("/", async (RegistreDbContext db, CurrentMember current) =>
         {
             await current.RequireAsync(Permissions.RegisterView);
+            await current.RequireTabAsync(Tabs.Week);
             var records = await db.TaxRecords.OrderByDescending(t => t.WeekStart).ToListAsync();
             return records.Select(ToDto);
         });
@@ -121,7 +157,7 @@ public static class FiscalEndpoints
                     throw RegistreException.Conflict("La taxe de cette semaine est déjà inscrite.");
 
                 var totals = await TotalsAsync(db, calendar, monday);
-                var forecast = await ForecastAsync(db, totals.Result, request.SectorId);
+                var forecast = await ForecastAsync(db, monday, totals.Result, request.SectorId);
                 var sector = await db.TaxSectors.FindAsync(forecast.SectorId);
                 if (sector != null) (await db.Settings.SingleAsync()).SectorId = sector.Id;
 
@@ -131,6 +167,7 @@ public static class FiscalEndpoints
                     Profit = forecast.Profit,
                     Taille = forecast.Taille,
                     Fee = forecast.Fee,
+                    Citizenship = forecast.Citizenship,
                     SectorName = sector?.Name ?? "",
                     Amount = amount,
                     PaidAt = DateTimeOffset.UtcNow,
@@ -154,6 +191,7 @@ public static class FiscalEndpoints
         api.MapGet("/reports/week", async (DateOnly week, RegistreDbContext db, CurrentMember current, Calendar calendar) =>
         {
             var actor = await current.RequireAsync(Permissions.ReportsExport);
+            await current.RequireTabAsync(Tabs.Report);
             var start = Calendar.WeekStartOf(week);
             var (from, to) = calendar.Week(start);
             var end = start.AddDays(6);
@@ -186,12 +224,12 @@ public static class FiscalEndpoints
                 opening, opening + lines.Sum(l => l.Gold),
                 lines.Where(l => l.Gold > 0).Sum(l => l.Gold), -lines.Where(l => l.Gold < 0).Sum(l => l.Gold),
                 lines, orders.Select(OrderEndpoints.ToDto).ToList(), contributions,
-                totals, await ForecastAsync(db, totals.Result, null), tax is null ? null : ToDto(tax));
+                totals, await ForecastAsync(db, start, totals.Result, null), tax is null ? null : ToDto(tax));
         });
     }
 
     private static TaxDto ToDto(TaxRecord t) =>
-        new(t.Id, t.WeekStart, t.Profit, t.Taille, t.Fee, t.SectorName, t.Amount, t.PaidAt);
+        new(t.Id, t.WeekStart, t.Profit, t.Taille, t.Fee, t.SectorName, t.Amount, t.PaidAt, t.Citizenship);
 
     private static async Task<TotalsDto> TotalsAsync(RegistreDbContext db, Calendar calendar, DateOnly monday)
     {
@@ -212,8 +250,9 @@ public static class FiscalEndpoints
             sales + rendered - purchases - expenses - salaries - paid);
     }
 
-    /// <summary>A progressive tax on the week's profit, plus the licence of the trade.</summary>
-    private static async Task<ForecastDto> ForecastAsync(RegistreDbContext db, decimal result, int? sectorId)
+    /// <summary>A progressive tax on the week's profit, plus the rent and the citizenships of that week.</summary>
+    private static async Task<ForecastDto> ForecastAsync(
+        RegistreDbContext db, DateOnly monday, decimal result, int? sectorId)
     {
         var profit = Math.Max(0, result);
         var brackets = await db.TaxBrackets.OrderBy(b => b.From).ToListAsync();
@@ -225,10 +264,18 @@ public static class FiscalEndpoints
             return new SliceDto(bracket.From, to, bracket.Rate, taxable, tax);
         }).ToList();
 
-        var chosen = sectorId ?? (await db.Settings.SingleAsync()).SectorId;
+        var settings = await db.Settings.SingleAsync();
+        var chosen = sectorId ?? settings.SectorId;
         var sector = await db.TaxSectors.FindAsync(chosen);
         var taille = slices.Sum(s => s.Tax);
-        var fee = sector?.Fee ?? 0;
-        return new ForecastDto(profit, slices, taille, sector?.Id, fee, taille + fee);
+        var charge = await db.WeekCharges.SingleOrDefaultAsync(c => c.WeekStart == monday);
+        // The citizens rarely change: a week left blank takes up the last figure written.
+        var citizens = charge?.Citizens ?? await db.WeekCharges.Where(c => c.WeekStart < monday)
+            .OrderByDescending(c => c.WeekStart).Select(c => c.Citizens).FirstOrDefaultAsync();
+        var fee = charge?.Rent ?? sector?.Fee ?? 0;
+        var citizenship = citizens * settings.CitizenshipPrice;
+        return new ForecastDto(
+            profit, slices, taille, sector?.Id, fee, taille + fee + citizenship,
+            charge?.Rent, citizens, settings.CitizenshipPrice, citizenship);
     }
 }

@@ -4,8 +4,10 @@ using Registre.Api.Data;
 
 namespace Registre.Api.Features;
 
-public record RankRequest(string Name, List<string> Permissions);
-public record RankDto(int Id, string Name, IReadOnlyList<string> Permissions, bool IsFounder, int MemberCount);
+public record RankRequest(string Name, List<string> Permissions, List<string>? Tabs = null);
+public record RankDto(
+    int Id, string Name, IReadOnlyList<string> Permissions, IReadOnlyList<string> Tabs, bool IsFounder, bool IsDefault,
+    int MemberCount);
 
 public record MemberRequest(string Name, string? Race, string? Notes, int RankId, string? Login, string? Password);
 public record MemberDto(
@@ -19,10 +21,10 @@ public static class MemberEndpoints
 {
     public static void MapMembers(this IEndpointRouteBuilder api)
     {
-        // The only page of the register open to every member: who brought what.
+        // Who brought what.
         api.MapGet("/participations", async (RegistreDbContext db, CurrentMember current) =>
         {
-            await current.GetAsync();
+            await current.RequireTabAsync(Tabs.Participations);
             var totals = await ContributionsAsync(db);
             var active = await db.Members.Include(m => m.Rank).Where(m => m.LeftAt == null).ToListAsync();
             return active
@@ -119,7 +121,7 @@ public static class MemberEndpoints
         {
             await current.RequireAsync(Permissions.RegisterView);
             return await db.Ranks.OrderBy(r => r.Id)
-                .Select(r => new RankDto(r.Id, r.Name, r.Permissions, r.IsFounder,
+                .Select(r => new RankDto(r.Id, r.Name, r.Permissions, r.Tabs, r.IsFounder, r.IsDefault,
                     db.Members.Count(m => m.RankId == r.Id && m.LeftAt == null)))
                 .ToListAsync();
         });
@@ -127,7 +129,12 @@ public static class MemberEndpoints
         ranks.MapPost("/", async (RankRequest request, RegistreDbContext db, CurrentMember current) =>
         {
             var actor = await current.RequireAsync(Permissions.RanksManage);
-            var rank = new Rank { Name = Check.Name(request.Name, "Nom du rang"), Permissions = Grant(actor, request.Permissions) };
+            var rank = new Rank
+            {
+                Name = Check.Name(request.Name, "Nom du rang"),
+                Permissions = Grant(actor, request.Permissions),
+                Tabs = Show(actor, request.Tabs),
+            };
             db.Ranks.Add(rank);
             await db.SaveChangesAsync();
             return new { rank.Id };
@@ -139,7 +146,11 @@ public static class MemberEndpoints
             var rank = await db.Ranks.FindAsync(id) ?? throw RegistreException.NotFound();
             GuardAuthority(actor, rank);
             rank.Name = Check.Name(request.Name, "Nom du rang");
-            if (!rank.IsFounder) rank.Permissions = Grant(actor, request.Permissions);
+            if (!rank.IsFounder)
+            {
+                rank.Permissions = Grant(actor, request.Permissions);
+                if (request.Tabs is not null) rank.Tabs = Show(actor, request.Tabs);
+            }
             await db.SaveChangesAsync();
             return new { rank.Id };
         });
@@ -180,6 +191,15 @@ public static class MemberEndpoints
         if (permissions.Except(actor.Rank.Permissions).Any())
             throw RegistreException.Forbidden("Vous ne pouvez accorder un privilège que vous ne détenez pas.");
         return permissions;
+    }
+
+    private static List<string> Show(Member actor, List<string>? requested)
+    {
+        var tabs = (requested ?? []).Distinct().ToList();
+        if (tabs.Except(Tabs.All).Any()) throw RegistreException.Invalid("Onglet inconnu.");
+        if (tabs.Any(tab => !actor.Rank.Shows(tab)))
+            throw RegistreException.Forbidden("Vous ne pouvez montrer un onglet qui vous est fermé.");
+        return tabs;
     }
 
     private static async Task<Member> LoadAsync(RegistreDbContext db, Member actor, int id)

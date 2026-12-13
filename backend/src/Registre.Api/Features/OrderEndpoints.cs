@@ -7,20 +7,21 @@ namespace Registre.Api.Features;
 public record LineRequest(int? ItemId, string? Label, int Quantity, decimal UnitPrice);
 public record OrderRequest(
     TradeType Type, string Counterparty, DateOnly? Date, int? HandlerId, string? Notes, DateOnly? DueDate,
-    List<LineRequest> Lines);
+    List<LineRequest> Lines, int? ContributorId = null);
 public record RecurringOrderRequest(
     string Label, TradeType Type, string Counterparty, string? Notes, int IntervalDays,
-    DateOnly NextDate, bool Active, List<LineRequest> Lines, DateOnly? SeenNextDate = null, bool IsOffBook = false);
+    DateOnly NextDate, bool Active, List<LineRequest> Lines, DateOnly? SeenNextDate = null, bool IsOffBook = false,
+    int? ContributorId = null);
 public record OffBookOrderRequest(TradeType Type, List<LineRequest> Lines);
 
 public record LineDto(int? ItemId, string Label, string? Item, int Quantity, decimal UnitPrice);
 public record OrderDto(
     int Id, TradeType Type, OrderStatus Status, string Counterparty, DateOnly Date, int HandlerId, string Handler,
     string Notes, DateOnly? DueDate, string CreatedBy, string? ClosedBy, DateTimeOffset? ClosedAt,
-    int? RecurringOrderId, string? RecurringLabel, decimal Total, IReadOnlyList<LineDto> Lines);
+    int? RecurringOrderId, string? RecurringLabel, decimal Total, IReadOnlyList<LineDto> Lines, string? Contributor);
 public record RecurringOrderDto(
     int Id, string Label, TradeType Type, string Counterparty, string Notes, int IntervalDays,
-    DateOnly NextDate, bool Active, bool IsOffBook, decimal Total, IReadOnlyList<LineDto> Lines);
+    DateOnly NextDate, bool Active, bool IsOffBook, decimal Total, IReadOnlyList<LineDto> Lines, int? ContributorId);
 
 public static class OrderEndpoints
 {
@@ -68,6 +69,9 @@ public static class OrderEndpoints
                     HandlerId = handlerId,
                     Notes = Check.Text(request.Notes),
                     DueDate = request.DueDate,
+                    ContributorId = request.Type == TradeType.Purchase
+                        ? await ledger.CheckContributorAsync(request.ContributorId)
+                        : null,
                     CreatedById = actor.Id,
                     CreatedAt = DateTimeOffset.UtcNow,
                     Lines = (await CheckLinesAsync(db, request.Type, request.Lines))
@@ -110,7 +114,7 @@ public static class OrderEndpoints
                 foreach (var line in order.Lines)
                 {
                     // The coin is written once per line so that each ware shows what it brought or cost.
-                    await ledger.RecordAsync(new Movement
+                    var movement = new Movement
                     {
                         Kind = order.Type switch
                         {
@@ -126,7 +130,9 @@ public static class OrderEndpoints
                         RecordedById = actor.Id,
                         Reason = line.ItemId is null ? $"{order.Counterparty} : {line.Label}" : order.Counterparty,
                         OccurredAt = occurredAt,
-                    });
+                    };
+                    await ledger.CreditAsync(movement, order.ContributorId);
+                    await ledger.RecordAsync(movement);
                 }
 
                 Close(order, OrderStatus.Fulfilled, actor);
@@ -156,7 +162,8 @@ public static class OrderEndpoints
             return found.Select(o => new RecurringOrderDto(
                 o.Id, o.Label, o.Type, o.Counterparty, o.Notes, o.IntervalDays, o.NextDate, o.Active, o.IsOffBook,
                 o.Lines.Sum(l => l.Quantity * l.UnitPrice),
-                o.Lines.Select(l => new LineDto(l.ItemId, l.Label, l.Item?.Name, l.Quantity, l.UnitPrice)).ToList()));
+                o.Lines.Select(l => new LineDto(l.ItemId, l.Label, l.Item?.Name, l.Quantity, l.UnitPrice)).ToList(),
+                o.ContributorId));
         });
 
         recurring.MapPost("/", async (RecurringOrderRequest request, RegistreDbContext db, CurrentMember current) =>
@@ -220,6 +227,7 @@ public static class OrderEndpoints
                     HandlerId = actor.Id,
                     Notes = template.Notes,
                     DueDate = template.NextDate,
+                    ContributorId = template.ContributorId,
                     CreatedById = actor.Id,
                     CreatedAt = DateTimeOffset.UtcNow,
                     RecurringOrderId = template.Id,
@@ -244,13 +252,15 @@ public static class OrderEndpoints
         .Include(o => o.Handler)
         .Include(o => o.CreatedBy)
         .Include(o => o.ClosedBy)
-        .Include(o => o.RecurringOrder);
+        .Include(o => o.RecurringOrder)
+        .Include(o => o.Contributor);
 
     public static OrderDto ToDto(Order o) => new(
             o.Id, o.Type, o.Status, o.Counterparty, o.Date, o.HandlerId, o.Handler.Name, o.Notes, o.DueDate,
             o.CreatedBy.Name, o.ClosedBy?.Name, o.ClosedAt, o.RecurringOrder?.Id, o.RecurringOrder?.Label,
             o.Lines.Sum(l => l.Quantity * l.UnitPrice),
-            o.Lines.Select(l => new LineDto(l.ItemId, l.Label, l.Item?.Name, l.Quantity, l.UnitPrice)).ToList());
+            o.Lines.Select(l => new LineDto(l.ItemId, l.Label, l.Item?.Name, l.Quantity, l.UnitPrice)).ToList(),
+            o.Contributor?.Name);
 
     private static void Close(Order order, OrderStatus status, Member actor)
     {
@@ -319,6 +329,13 @@ public static class OrderEndpoints
         order.NextDate = Calendar.Check(request.NextDate);
         order.Active = request.Active;
         order.IsOffBook = request.IsOffBook;
+        order.ContributorId = null;
+        if (request.ContributorId is { } contributor && request.Type == TradeType.Purchase && !request.IsOffBook)
+        {
+            if (!await db.Members.AnyAsync(m => m.Id == contributor && m.LeftAt == null))
+                throw RegistreException.Invalid("Ce membre ne figure pas au registre.");
+            order.ContributorId = contributor;
+        }
         order.Lines = (await CheckLinesAsync(db, request.Type, request.Lines))
             .Select(l => new RecurringOrderLine
             {

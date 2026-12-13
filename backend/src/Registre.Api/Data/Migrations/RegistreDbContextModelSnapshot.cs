@@ -54,6 +54,10 @@ namespace Registre.Api.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<decimal>("CitizenshipPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
                     b.Property<string>("ClanName")
                         .IsRequired()
                         .HasColumnType("text");
@@ -64,6 +68,10 @@ namespace Registre.Api.Data.Migrations
 
                     b.Property<int?>("SectorId")
                         .HasColumnType("integer");
+
+                    b.PrimitiveCollection<List<string>>("TabOrder")
+                        .IsRequired()
+                        .HasColumnType("text[]");
 
                     b.HasKey("Id");
 
@@ -307,6 +315,9 @@ namespace Registre.Api.Data.Migrations
                     b.Property<int?>("ClosedById")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("ContributorId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Counterparty")
                         .IsRequired()
                         .HasColumnType("text");
@@ -349,6 +360,8 @@ namespace Registre.Api.Data.Migrations
                     b.HasIndex("ClientId");
 
                     b.HasIndex("ClosedById");
+
+                    b.HasIndex("ContributorId");
 
                     b.HasIndex("CreatedById");
 
@@ -403,6 +416,9 @@ namespace Registre.Api.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("IsFounder")
                         .HasColumnType("boolean");
 
@@ -411,6 +427,10 @@ namespace Registre.Api.Data.Migrations
                         .HasColumnType("text");
 
                     b.PrimitiveCollection<List<string>>("Permissions")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.PrimitiveCollection<List<string>>("Tabs")
                         .IsRequired()
                         .HasColumnType("text[]");
 
@@ -432,6 +452,9 @@ namespace Registre.Api.Data.Migrations
 
                     b.Property<bool>("Active")
                         .HasColumnType("boolean");
+
+                    b.Property<int?>("ContributorId")
+                        .HasColumnType("integer");
 
                     b.Property<string>("Counterparty")
                         .IsRequired()
@@ -459,6 +482,8 @@ namespace Registre.Api.Data.Migrations
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ContributorId");
 
                     b.ToTable("RecurringOrders");
                 });
@@ -588,6 +613,10 @@ namespace Registre.Api.Data.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
+                    b.Property<decimal>("Citizenship")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
                     b.Property<decimal>("Fee")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
@@ -640,6 +669,32 @@ namespace Registre.Api.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("TaxSectors");
+                });
+
+            modelBuilder.Entity("Registre.Api.Data.WeekCharge", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Citizens")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("Rent")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateOnly>("WeekStart")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WeekStart")
+                        .IsUnique();
+
+                    b.ToTable("WeekCharges");
                 });
 
             modelBuilder.Entity("Registre.Api.Data.ExpenseNote", b =>
@@ -723,6 +778,11 @@ namespace Registre.Api.Data.Migrations
                         .HasForeignKey("ClosedById")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("Registre.Api.Data.Member", "Contributor")
+                        .WithMany()
+                        .HasForeignKey("ContributorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Registre.Api.Data.Member", "CreatedBy")
                         .WithMany()
                         .HasForeignKey("CreatedById")
@@ -749,6 +809,8 @@ namespace Registre.Api.Data.Migrations
 
                     b.Navigation("ClosedBy");
 
+                    b.Navigation("Contributor");
+
                     b.Navigation("CreatedBy");
 
                     b.Navigation("Handler");
@@ -771,6 +833,16 @@ namespace Registre.Api.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Item");
+                });
+
+            modelBuilder.Entity("Registre.Api.Data.RecurringOrder", b =>
+                {
+                    b.HasOne("Registre.Api.Data.Member", "Contributor")
+                        .WithMany()
+                        .HasForeignKey("ContributorId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Contributor");
                 });
 
             modelBuilder.Entity("Registre.Api.Data.RecurringOrderLine", b =>

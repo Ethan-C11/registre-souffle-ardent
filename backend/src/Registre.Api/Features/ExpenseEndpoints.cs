@@ -19,6 +19,7 @@ public static class ExpenseEndpoints
         expenses.MapGet("/", async (RegistreDbContext db, CurrentMember current) =>
         {
             await current.RequireAsync(Permissions.RegisterView);
+            await current.RequireTabAsync(Tabs.Expenses);
             var pending = await Project(db.ExpenseNotes.Where(e => e.Status == ExpenseStatus.Pending)).ToListAsync();
             var decided = await Project(db.ExpenseNotes.Where(e => e.Status != ExpenseStatus.Pending)
                     .OrderByDescending(e => e.Date).Take(300))

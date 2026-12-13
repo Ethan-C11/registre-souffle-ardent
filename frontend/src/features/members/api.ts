@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { http } from '@/api/http'
 import { useRegisterMutation } from '@/api/use-register-mutation'
 import type { Permission } from '@/features/auth/api'
+import type { Tab } from '@/features/auth/tabs'
 
 export type Member = {
   id: number
@@ -32,8 +33,17 @@ export type MemberInput = {
   password: string
 }
 
-export type Rank = { id: number; name: string; permissions: Permission[]; isFounder: boolean; memberCount: number }
-export type RankInput = { name: string; permissions: Permission[] }
+export type Rank = {
+  id: number
+  name: string
+  permissions: Permission[]
+  tabs: Tab[]
+  isFounder: boolean
+  /** Proposed when a name is added to the register. */
+  isDefault: boolean
+  memberCount: number
+}
+export type RankInput = { name: string; permissions: Permission[]; tabs: Tab[] }
 
 export type ContributionInput = {
   kind: 'deposit' | 'withdrawal'

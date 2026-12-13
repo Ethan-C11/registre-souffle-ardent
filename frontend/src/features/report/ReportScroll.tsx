@@ -91,13 +91,14 @@ export function ReportScroll({ report }: { report: Report }) {
         </p>
         {tax ? (
           <p>
-            Taille de {septims(tax.taille)} et Agrément de {septims(tax.fee)}
-            {tax.sectorName && ` (${tax.sectorName})`}. Acquitté le {formatLong(tax.paidAt)} :{' '}
+            Taille de {septims(tax.taille)}, loyer de {septims(tax.fee)}
+            {tax.sectorName && ` (${tax.sectorName})`} et citoyenneté de {septims(tax.citizenship)}. Acquitté le {formatLong(tax.paidAt)} :{' '}
             <strong>{septims(tax.amount)}</strong>.
           </p>
         ) : (
           <p>
-            Prévision : Taille de {septims(report.forecast.taille)} et Agrément de {septims(report.forecast.fee)}, soit{' '}
+            Prévision : Taille de {septims(report.forecast.taille)}, loyer de {septims(report.forecast.fee)} et citoyenneté
+            de {septims(report.forecast.citizenship)}, soit{' '}
             <strong>{septims(report.forecast.total)}</strong>. <em>Elle reste due à la châtellerie.</em>
           </p>
         )}

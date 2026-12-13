@@ -1,7 +1,7 @@
 import type { Permission } from '@/features/auth/api'
 
 export const PERMISSION_LABELS: Record<Permission, string> = {
-  'register.view': 'Consulter le registre (sans cela : les participations seules)',
+  'register.view': 'Consulter le registre (sans cela : réserves, prix de vente et participations seuls)',
   'inventory.manage': 'Inscrire les marchandises, les prix et les catégories',
   'inventory.adjust': 'Corriger les réserves sans ticket',
   'movements.record': 'Consigner entrées et sorties',

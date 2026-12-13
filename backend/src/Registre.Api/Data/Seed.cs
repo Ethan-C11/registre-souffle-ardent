@@ -15,7 +15,7 @@ public static class Seed
         if (founder is null)
         {
             db.Ranks.AddRange(
-                new Rank { Name = "Admin", IsFounder = true, Permissions = [.. Permissions.All] },
+                new Rank { Name = "Admin", IsFounder = true, Permissions = [.. Permissions.All], Tabs = [.. Tabs.All] },
                 new Rank
                 {
                     Name = "Propriétaire",
@@ -23,10 +23,26 @@ public static class Seed
                     [
                         Permissions.RegisterView, Permissions.MovementsRecord, Permissions.MembersManage,
                         Permissions.OrdersManage, Permissions.OrdersFulfill,
-                        Permissions.ExpensesSubmit, Permissions.ExpensesManage,
+                        Permissions.ExpensesSubmit, Permissions.ExpensesManage, Permissions.SuppliersManage,
+                    ],
+                    Tabs = [.. Tabs.All],
+                },
+                // An employee: everything needed to buy and sell, at once or on a schedule.
+                new Rank
+                {
+                    Name = "Membre",
+                    Permissions =
+                    [
+                        Permissions.RegisterView, Permissions.OrdersManage, Permissions.OrdersFulfill,
+                        Permissions.SuppliersManage, Permissions.ExpensesSubmit,
+                    ],
+                    Tabs =
+                    [
+                        Tabs.Coffers, Tabs.Participations, Tabs.Tickets, Tabs.Recurring,
+                        Tabs.Clients, Tabs.Suppliers, Tabs.Expenses,
                     ],
                 },
-                new Rank { Name = "Membre" });
+                new Rank { Name = "Visiteur", Tabs = [Tabs.Coffers], IsDefault = true });
         }
         else
         {

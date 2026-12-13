@@ -21,6 +21,11 @@ export type Forecast = {
   sectorId: number | null
   fee: number
   total: number
+  /** Set when a rent was written for this week, instead of the sector's usual licence. */
+  rent: number | null
+  citizens: number
+  citizenshipPrice: number
+  citizenship: number
 }
 
 export type TaxRecord = {
@@ -32,6 +37,7 @@ export type TaxRecord = {
   sectorName: string
   amount: number
   paidAt: string
+  citizenship: number
 }
 
 export type Week = {
@@ -44,7 +50,7 @@ export type Week = {
 
 export type Bracket = { from: number; rate: number }
 export type Sector = { id: number | null; name: string; fee: number }
-export type Scale = { brackets: Bracket[]; sectors: Sector[]; sectorId: number | null }
+export type Scale = { brackets: Bracket[]; sectors: Sector[]; sectorId: number | null; citizenshipPrice: number }
 
 export function useWeek(start: string, sectorId: string) {
   return useQuery({
@@ -69,6 +75,12 @@ export function useTaxes() {
 
 export function useSaveScale() {
   return useRegisterMutation((scale: Scale) => http.put('/tax-scale', scale))
+}
+
+export function useSaveCharges() {
+  return useRegisterMutation((input: { weekStart: string; rent: number | null; citizens: number }) =>
+    http.put('/week/charges', input),
+  )
 }
 
 export function usePayTax() {

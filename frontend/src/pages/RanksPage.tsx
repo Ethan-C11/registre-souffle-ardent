@@ -5,6 +5,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { QueryView } from '@/components/QueryView'
 import { Button } from '@/components/ui/Button'
 import { useCan } from '@/features/auth/api'
+import { TABS } from '@/features/auth/tabs'
 import { useDeleteRank, useRanks, type Rank } from '@/features/members/api'
 import { PERMISSION_LABELS } from '@/features/members/permission-labels'
 import { RankFolio } from '@/features/members/RankFolio'
@@ -32,12 +33,16 @@ export function RanksPage() {
                 <h2 className="text-xl">{rank.name}</h2>
                 <p className="text-sm text-ink-faded italic">
                   {rank.memberCount} membre{rank.memberCount > 1 ? 's' : ''}
+                  {rank.isDefault && ' · rôle par défaut'}
+                </p>
+                <p className="mt-2 text-sm">
+                  Onglets : {rank.isFounder ? 'tous' : rank.tabs.map((tab) => TABS[tab]).join(', ') || 'aucun'}
                 </p>
                 <ul className="my-2 list-inside list-['◆_']">
                   {rank.permissions.map((permission) => (
                     <li key={permission}>{PERMISSION_LABELS[permission]}</li>
                   ))}
-                  {rank.permissions.length === 0 && <li>Consulter les participations, rien de plus</li>}
+                  {rank.permissions.length === 0 && <li>Aucun privilège : consulter seulement</li>}
                 </ul>
                 {canManage && (
                   <div className="flex gap-3">

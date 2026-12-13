@@ -8,6 +8,7 @@ import { useCan } from '@/features/auth/api'
 import { amount, septims } from '@/lib/format'
 import { formatLong } from '@/lib/tamriel-date'
 import { usePayTax, useScale, type Forecast, type Week } from './api'
+import { ChargesForm } from './ChargesForm'
 
 type TaxForecastProps = {
   week: Week
@@ -74,11 +75,23 @@ export function TaxForecast({ week, forecast, onChooseSector }: TaxForecastProps
         </p>
       )}
 
+      {canPay && !week.payment && (
+        <ChargesForm
+          key={`${week.weekStart}-${forecast.rent}-${forecast.citizens}`}
+          weekStart={week.weekStart}
+          forecast={forecast}
+        />
+      )}
+
       <dl className="grid grid-cols-[1fr_auto] gap-x-6">
         <dt>Taille (impôt progressif)</dt>
         <dd className="text-right">{amount(forecast.taille)}</dd>
-        <dt>Agrément (patente hebdomadaire)</dt>
+        <dt>Loyer (patente de la semaine)</dt>
         <dd className="text-right">{amount(forecast.fee)}</dd>
+        <dt>
+          Citoyenneté ({forecast.citizens} × {amount(forecast.citizenshipPrice)})
+        </dt>
+        <dd className="text-right">{amount(forecast.citizenship)}</dd>
         <dt className="border-t border-rule font-bold">Prévision de taxe</dt>
         <dd className="border-t border-rule text-right font-bold">{amount(forecast.total)}</dd>
       </dl>
@@ -114,7 +127,7 @@ function PaymentForm({ week, forecast }: { week: Week; forecast: Forecast }) {
         <MoneyInput required value={paid} onChange={(e) => setPaid(e.target.value)} />
       </Field>
       <p className="mt-1 mb-3 text-sm text-ink-faded italic">
-        Prévision : Agrément + Taille. Corrigez si la somme réclamée diffère.
+        Prévision : Loyer + Citoyenneté + Taille. Corrigez si la somme réclamée diffère.
       </p>
       <ActionError errors={[pay.error]} />
       <Button type="submit" disabled={pay.isPending}>

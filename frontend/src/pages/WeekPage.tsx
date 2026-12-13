@@ -55,7 +55,8 @@ export function WeekPage() {
                 <th>Secteur</th>
                 <th>Bénéfice</th>
                 <th>Taille</th>
-                <th>Agrément</th>
+                <th>Loyer</th>
+                <th>Citoyenneté</th>
                 <th>Payé</th>
               </tr>
             </thead>
@@ -67,6 +68,7 @@ export function WeekPage() {
                   <td>{amount(tax.profit)}</td>
                   <td>{amount(tax.taille)}</td>
                   <td>{amount(tax.fee)}</td>
+                  <td>{amount(tax.citizenship)}</td>
                   <td>
                     <strong>{amount(tax.amount)}</strong>
                   </td>

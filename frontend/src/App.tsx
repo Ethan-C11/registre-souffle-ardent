@@ -1,8 +1,10 @@
+import type { ReactNode } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
-import { RegisterLayout } from '@/components/RegisterLayout'
+import { RegisterLayout, tabPath } from '@/components/RegisterLayout'
 import { Button } from '@/components/ui/Button'
 import { useStatus } from '@/features/auth/api'
 import { FoundingGate, LoginGate } from '@/features/auth/GatePage'
+import type { Tab } from '@/features/auth/tabs'
 import { useForgetOnSignOut } from '@/features/auth/use-forget-on-sign-out'
 import { AccessPage } from '@/pages/AccessPage'
 import { ChroniclePage } from '@/pages/ChroniclePage'
@@ -41,30 +43,32 @@ export function App() {
   if (needsFounding) return <FoundingGate />
   if (!member) return <LoginGate clanName={clanName} />
 
+  const pages: Record<Tab, ReactNode> = {
+    coffres: <CoffersPage />,
+    participations: <ParticipationsPage />,
+    compagnie: <MembersPage />,
+    roles: <RanksPage />,
+    tickets: <OrdersPage />,
+    commandes: <RecurringOrdersPage />,
+    clients: <ClientsPage />,
+    fournisseurs: <SuppliersPage />,
+    frais: <ExpensesPage />,
+    semaine: <WeekPage />,
+    chroniques: <ChroniclePage />,
+    feuillets: <ReportPage />,
+  }
+  const [first] = member.tabs
+  const home = first ? tabPath(first) : '/acces'
+
   return (
     <Routes>
       <Route element={<RegisterLayout clanName={clanName} member={member} />}>
-        {member.permissions.includes('register.view') ? (
-          <>
-            <Route index element={<CoffersPage />} />
-            <Route path="participations" element={<ParticipationsPage />} />
-            <Route path="compagnie" element={<MembersPage />} />
-            <Route path="roles" element={<RanksPage />} />
-            <Route path="tickets" element={<OrdersPage />} />
-            <Route path="commandes" element={<RecurringOrdersPage />} />
-            <Route path="clients" element={<ClientsPage />} />
-            <Route path="fournisseurs" element={<SuppliersPage />} />
-            <Route path="frais" element={<ExpensesPage />} />
-            <Route path="semaine" element={<WeekPage />} />
-            <Route path="bareme" element={<ScalePage />} />
-            <Route path="chroniques" element={<ChroniclePage />} />
-            <Route path="feuillets" element={<ReportPage />} />
-          </>
-        ) : (
-          <Route index element={<ParticipationsPage />} />
-        )}
+        {member.tabs.map((tab) => (
+          <Route key={tab} path={tabPath(tab)} element={pages[tab]} />
+        ))}
+        {member.tabs.includes('semaine') && <Route path="bareme" element={<ScalePage />} />}
         <Route path="acces" element={<AccessPage />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<Navigate to={home} replace />} />
       </Route>
     </Routes>
   )

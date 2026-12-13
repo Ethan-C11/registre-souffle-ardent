@@ -28,7 +28,8 @@ type Open = { kind: 'item'; item: Item | null } | { kind: 'adjustment' | 'catego
 export function CoffersPage() {
   const items = useItems()
   const categories = useCategories()
-  const treasury = useTreasury()
+  const canRead = useCan('register.view')
+  const treasury = useTreasury(canRead)
   const archive = useArchiveItem()
   const classify = useClassifyItems()
   const canManage = useCan('inventory.manage')
@@ -130,9 +131,9 @@ export function CoffersPage() {
                         {canManage && <th />}
                         <th>Marchandise</th>
                         <th>En réserve</th>
-                        <th>Achat</th>
+                        {canRead && <th>Achat</th>}
                         <th>Vente</th>
-                        <th>Participation</th>
+                        {canRead && <th>Participation</th>}
                         <th />
                       </tr>
                     </thead>
@@ -161,9 +162,9 @@ export function CoffersPage() {
                             )}
                           </td>
                           <td>{item.quantity}</td>
-                          <td>{amount(item.buyPrice)}</td>
+                          {canRead && <td>{amount(item.buyPrice)}</td>}
                           <td>{amount(item.sellPrice)}</td>
-                          <td>{amount(item.contributionValue)}</td>
+                          {canRead && <td>{amount(item.contributionValue)}</td>}
                           <td className="text-right whitespace-nowrap">
                             {canManage && (
                               <span className="flex flex-col items-end">

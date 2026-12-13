@@ -7,6 +7,7 @@ export type Item = {
   name: string
   categoryId: number | null
   quantity: number
+  /** Buy price and contribution value are withheld from those who do not read the register. */
   buyPrice: number
   sellPrice: number
   contributionValue: number
@@ -17,6 +18,7 @@ export type ItemInput = Pick<Item, 'name' | 'categoryId' | 'buyPrice' | 'sellPri
   quantity: number
   /** The stock the leaf was opened with, to refuse an outdated figure. */
   seenQuantity: number
+  contributorId: number | null
 }
 
 export type Category = { id: number; number: number; name: string }
@@ -29,6 +31,7 @@ export type AdjustmentInput = {
   quantity: number
   gold: number
   reason: string
+  contributorId: number | null
 }
 
 export type OffBookInput = { itemId: number | null; quantity: number; gold: number }
@@ -41,8 +44,12 @@ export function useCategories() {
   return useQuery({ queryKey: ['categories'], queryFn: ({ signal }) => http.get<Category[]>('/categories', signal) })
 }
 
-export function useTreasury() {
-  return useQuery({ queryKey: ['treasury'], queryFn: ({ signal }) => http.get<Treasury>('/treasury', signal) })
+export function useTreasury(enabled: boolean) {
+  return useQuery({
+    queryKey: ['treasury'],
+    queryFn: ({ signal }) => http.get<Treasury>('/treasury', signal),
+    enabled,
+  })
 }
 
 export function useSaveItem() {

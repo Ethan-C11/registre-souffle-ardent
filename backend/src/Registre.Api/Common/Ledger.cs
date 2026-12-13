@@ -35,6 +35,23 @@ public class Ledger(RegistreDbContext db)
         db.Movements.Add(movement);
     }
 
+    /// <summary>Gives the participation value of wares coming in to the member who brought them.</summary>
+    public async Task CreditAsync(Movement movement, int? contributorId)
+    {
+        if (contributorId is null || movement.ItemId is null || movement.Quantity <= 0) return;
+        var item = await db.Items.FindAsync(movement.ItemId) ?? throw RegistreException.NotFound("Marchandise inconnue.");
+        movement.MemberId = contributorId;
+        movement.Value = movement.Quantity * item.ContributionValue;
+    }
+
+    public async Task<int?> CheckContributorAsync(int? contributorId)
+    {
+        if (contributorId is null) return null;
+        if (!await db.Members.AnyAsync(m => m.Id == contributorId && m.LeftAt == null))
+            throw RegistreException.Invalid("Ce membre ne figure pas au registre.");
+        return contributorId;
+    }
+
     /// <summary>
     /// Changes stock and coin without writing anything down. Must be called inside <see cref="WriteAsync{T}"/>.
     /// </summary>

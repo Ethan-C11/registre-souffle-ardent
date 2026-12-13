@@ -11,7 +11,8 @@ export function MemberFolio({ member, onClose }: { member: Member | null; onClos
   const [name, setName] = useState(member?.name ?? '')
   const [race, setRace] = useState(member?.race ?? '')
   const [notes, setNotes] = useState(member?.notes ?? '')
-  const [rankId, setRankId] = useState(String(member?.rankId ?? ''))
+  const [pickedRank, setRankId] = useState(String(member?.rankId ?? ''))
+  const rankId = pickedRank || String(ranks.data?.find((rank) => rank.isDefault)?.id ?? '')
   const [login, setLogin] = useState(member?.login ?? '')
   const [password, setPassword] = useState('')
 

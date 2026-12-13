@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Folio } from '@/components/Folio'
 import { Field, Input, Select } from '@/components/ui/fields'
+import { ContributorField } from '@/features/members/ContributorField'
 import { useAdjust, useItems } from './api'
 
 export function AdjustmentFolio({ onClose }: { onClose: () => void }) {
@@ -10,8 +11,10 @@ export function AdjustmentFolio({ onClose }: { onClose: () => void }) {
   const [direction, setDirection] = useState(1)
   const [amount, setAmount] = useState('')
   const [reason, setReason] = useState('')
+  const [contributorId, setContributorId] = useState('')
 
   const isCoin = itemId === ''
+  const bringsWares = !isCoin && direction === 1
 
   return (
     <Folio
@@ -28,6 +31,7 @@ export function AdjustmentFolio({ onClose }: { onClose: () => void }) {
             quantity: isCoin ? 0 : delta,
             gold: isCoin ? delta : 0,
             reason,
+            contributorId: bringsWares && contributorId ? Number(contributorId) : null,
           },
           { onSuccess: onClose },
         )
@@ -61,6 +65,7 @@ export function AdjustmentFolio({ onClose }: { onClose: () => void }) {
           onChange={(e) => setAmount(e.target.value)}
         />
       </Field>
+      {bringsWares && <ContributorField value={contributorId} onChange={setContributorId} />}
       <Field label="Motif (recensement, perte, vol…)">
         <Input required value={reason} onChange={(e) => setReason(e.target.value)} />
       </Field>

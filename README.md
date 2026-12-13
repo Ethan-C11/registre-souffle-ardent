@@ -39,8 +39,8 @@ cd frontend && npm test && npm run build
 
 | Sujet | Règle |
 |---|---|
-| Rôles | **Admin** peut tout. **Propriétaire** tient les entrées et sorties, les tickets, les notes de frais et les membres. **Membre** ne voit que les participations. L'Admin peut modifier ces rôles ou en créer. Nul ne peut accorder un privilège qu'il n'a pas, ni toucher à un rôle qui le dépasse. |
-| Participation | Un apport vaut les septims versés plus la quantité × la valeur de participation au jour de l'apport. Un retrait la diminue. |
+| Rôles | **Admin** peut tout. **Propriétaire** tient les entrées et sorties, les tickets, les notes de frais et les membres. **Membre** est employé : il achète et vend, par ticket ou commande récurrente. **Visiteur**, proposé par défaut, ne voit que les réserves et les prix de vente. L'Admin peut modifier ces rôles ou en créer, et choisir les onglets montrés à chacun. Nul ne peut accorder un privilège qu'il n'a pas, ni toucher à un rôle qui le dépasse. |
+| Participation | Un apport vaut les septims versés plus la quantité à la valeur de participation au jour de l'apport. Un retrait la diminue. Sur un ticket d'achat ou une entrée en réserve, « Apporté par » crédite le membre de la quantité à la valeur de participation. |
 | Catégories | Les marchandises se rangent par catégories numérotées en chiffres romains. En rayer une laisse ses marchandises « sans catégorie ». |
 | Tickets | Stocks et coffres ne bougent que lorsqu'un ticket est **honoré**, et ne descendent jamais sous zéro. Un ticket porte sa date (jamais future) : c'est elle qui décide de la semaine où il compte. |
 | Prestations | Un ticket peut porter sur un service rendu ou payé : il ne touche que les coffres. |
@@ -48,7 +48,8 @@ cd frontend && npm test && npm run build
 | Commandes récurrentes | Rien n'est automatique : « Dresser le ticket » crée le ticket et avance l'échéance. |
 | Notes de frais | Les septims ne sortent des coffres que lorsque la note est remboursée. |
 | Semaine | Du Morndas au Sundas. Résultat = ventes + prestations rendues − achats − notes de frais − salaires − prestations payées. |
-| Taxe | Taille progressive sur le bénéfice de la semaine, par tranches, plus l'Agrément du secteur d'activité. Tranches et secteurs sont définis par l'Admin (« La Semaine », puis « Définir les tranches et les secteurs ») ; aucun n'est prérempli. Une seule inscription par semaine, au montant réellement payé. |
+| Taxe | Taille progressive sur le bénéfice de la semaine, par tranches, plus le loyer et la citoyenneté. Chaque semaine note son loyer (à défaut, l'Agrément du secteur) et le nombre de citoyennetés (à défaut, le dernier noté). Tranches, secteurs et prix d'une citoyenneté sont définis par l'Admin (« La Semaine », puis « Définir les tranches et les secteurs ») ; aucun n'est prérempli. Une seule inscription par semaine, au montant réellement payé. |
+| Onglets | L'Admin les réorganise pour tout le clan (« Ranger les onglets »). |
 | Hors registre | L'**Admin** seul peut faire entrer ou sortir septims et marchandises sans rien inscrire : ni ligne, ni auteur, ni date. Seuls les stocks et les coffres changent ; la semaine, les taxes et les participations l'ignorent. Depuis Les Coffres (septims ou marchandises), depuis un ticket (case « Hors registre », appliqué aussitôt) ou par une commande récurrente hors registre, visible des seuls Admins. |
 | Sessions | « Fermer le registre » déconnecte le membre de tous ses appareils. |
 | Essais de connexion | 5 essais ratés par nom et par adresse (50 par nom au total) bloquent ce nom 5 minutes. |

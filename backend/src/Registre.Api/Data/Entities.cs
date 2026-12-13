@@ -5,7 +5,11 @@ public class Rank
     public int Id { get; set; }
     public required string Name { get; set; }
     public List<string> Permissions { get; set; } = [];
+    /// <summary>The chapters shown to this rank; the founders see them all.</summary>
+    public List<string> Tabs { get; set; } = [];
     public bool IsFounder { get; set; }
+    /// <summary>The rank proposed when a name is added to the register.</summary>
+    public bool IsDefault { get; set; }
 }
 
 public class Member
@@ -119,6 +123,9 @@ public class Order
     public Member Handler { get; set; } = null!;
     public string Notes { get; set; } = "";
     public DateOnly? DueDate { get; set; }
+    /// <summary>Who brought the wares of a purchase, and earns their participation value.</summary>
+    public int? ContributorId { get; set; }
+    public Member? Contributor { get; set; }
     public int CreatedById { get; set; }
     public Member CreatedBy { get; set; } = null!;
     public DateTimeOffset CreatedAt { get; set; }
@@ -153,6 +160,8 @@ public class RecurringOrder
     public bool Active { get; set; } = true;
     /// <summary>Seen by admins only; carrying it out writes no ticket.</summary>
     public bool IsOffBook { get; set; }
+    public int? ContributorId { get; set; }
+    public Member? Contributor { get; set; }
     public List<RecurringOrderLine> Lines { get; set; } = [];
 }
 
@@ -238,9 +247,20 @@ public class TaxRecord
     public decimal Taille { get; set; }
     public decimal Fee { get; set; }
     public string SectorName { get; set; } = "";
+    public decimal Citizenship { get; set; }
     /// <summary>What was actually paid, which may differ from the forecast.</summary>
     public decimal Amount { get; set; }
     public DateTimeOffset PaidAt { get; set; }
+}
+
+/// <summary>What changes from one week to the next: the rent asked and the citizenships to pay.</summary>
+public class WeekCharge
+{
+    public int Id { get; set; }
+    public DateOnly WeekStart { get; set; }
+    /// <summary>Without one, the licence of the sector is the rent.</summary>
+    public decimal? Rent { get; set; }
+    public int Citizens { get; set; }
 }
 
 public class ClanSettings
@@ -248,6 +268,8 @@ public class ClanSettings
     public int Id { get; set; }
     public string ClanName { get; set; } = "Le Souffle Ardent";
     public int? SectorId { get; set; }
+    public decimal CitizenshipPrice { get; set; }
+    public List<string> TabOrder { get; set; } = [];
     /// <summary>Net coin of the unrecorded dealings: a bare sum, with no line, author or date.</summary>
     public decimal OffBookGold { get; set; }
 }

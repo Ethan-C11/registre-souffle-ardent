@@ -16,6 +16,7 @@ export function ScaleForm({ scale, save }: ScaleFormProps) {
   const [sectors, setSectors] = useState(() =>
     scale.sectors.map((s) => ({ key: nextKey++, id: s.id, name: s.name, fee: String(s.fee) })),
   )
+  const [citizenshipPrice, setCitizenshipPrice] = useState(String(scale.citizenshipPrice))
   const [dirty, setDirty] = useState(false)
 
   function editBrackets(next: typeof brackets) {
@@ -38,6 +39,7 @@ export function ScaleForm({ scale, save }: ScaleFormProps) {
             brackets: brackets.map((b) => ({ from: Number(b.from), rate: Number(b.rate) })),
             sectors: sectors.map((s) => ({ id: s.id, name: s.name, fee: Number(s.fee) })),
             sectorId: scale.sectorId,
+            citizenshipPrice: Number(citizenshipPrice),
           },
           { onSuccess: () => setDirty(false) },
         )
@@ -91,7 +93,7 @@ export function ScaleForm({ scale, save }: ScaleFormProps) {
 
       <section>
         <h2 className="mb-1 text-xl">Les secteurs d'activité</h2>
-        <p className="mb-3 text-sm text-ink-faded italic">L'Agrément est la patente fixe de chaque semaine.</p>
+        <p className="mb-3 text-sm text-ink-faded italic">L'Agrément est le loyer habituel : il vaut pour les semaines où aucun loyer n'est noté.</p>
         <div className="flex flex-col gap-2">
           {sectors.map((sector) => (
             <div key={sector.key} className="flex flex-wrap items-end gap-3">
@@ -128,6 +130,23 @@ export function ScaleForm({ scale, save }: ScaleFormProps) {
         >
           Ajouter un secteur
         </Button>
+      </section>
+
+      <section>
+        <h2 className="mb-1 text-xl">La citoyenneté</h2>
+        <p className="mb-3 text-sm text-ink-faded italic">
+          Le nombre à payer se note chaque semaine, sur la page La Semaine.
+        </p>
+        <Field label="Prix d'une citoyenneté (septims)" className="w-56">
+          <MoneyInput
+            required
+            value={citizenshipPrice}
+            onChange={(e) => {
+              setDirty(true)
+              setCitizenshipPrice(e.target.value)
+            }}
+          />
+        </Field>
       </section>
 
       <div>

@@ -12,7 +12,9 @@ public record FoundClanRequest(string ClanName, string Name, string Login, strin
 public record LoginRequest(string Login, string Password);
 public record PasswordRequest(string Current, string Next);
 
-public record SessionDto(int Id, string Name, string Rank, IReadOnlyList<string> Permissions, bool IsAdmin);
+public record SessionDto(
+    int Id, string Name, string Rank, IReadOnlyList<string> Permissions, IReadOnlyList<string> Tabs, bool IsAdmin);
+public record TabOrderRequest(List<string> Tabs);
 public record StatusDto(bool NeedsFounding, string ClanName, SessionDto? Member);
 
 public static class AuthEndpoints
@@ -27,7 +29,7 @@ public static class AuthEndpoints
         {
             var member = await current.FindAsync();
             var settings = await db.Settings.SingleAsync();
-            return new StatusDto(!await db.Members.AnyAsync(), settings.ClanName, member is null ? null : ToSession(member));
+            return new StatusDto(!await db.Members.AnyAsync(), settings.ClanName, member is null ? null : ToSession(member, settings));
         });
 
         group.MapPost("/found", async (FoundClanRequest request, RegistreDbContext db, Ledger ledger, HttpContext context) =>
@@ -50,7 +52,7 @@ public static class AuthEndpoints
             });
 
             await SignInAsync(context, member);
-            return ToSession(member);
+            return ToSession(member, await db.Settings.SingleAsync());
         }).RequireRateLimiting(LoginLimiter);
 
         group.MapPost("/login", async (
@@ -66,8 +68,19 @@ public static class AuthEndpoints
 
             throttle.Succeeded(login, place);
             await SignInAsync(context, member);
-            return ToSession(member);
+            return ToSession(member, await db.Settings.SingleAsync());
         }).RequireRateLimiting(LoginLimiter);
+
+        // One arrangement for the whole clan.
+        api.MapPut("/tab-order", async (TabOrderRequest request, RegistreDbContext db, CurrentMember current) =>
+        {
+            await current.RequireAdminAsync();
+            var tabs = (request.Tabs ?? []).Distinct().ToList();
+            if (tabs.Except(Tabs.All).Any()) throw RegistreException.Invalid("Onglet inconnu.");
+            (await db.Settings.SingleAsync()).TabOrder = tabs;
+            await db.SaveChangesAsync();
+            return Results.NoContent();
+        });
 
         // Closing the register ends every session of the member, so that a copied cookie is worth nothing.
         group.MapPost("/logout", async (RegistreDbContext db, CurrentMember current, HttpContext context) =>
@@ -100,8 +113,9 @@ public static class AuthEndpoints
         });
     }
 
-    private static SessionDto ToSession(Member member) =>
-        new(member.Id, member.Name, member.Rank.Name, member.Rank.Permissions, member.Rank.IsFounder);
+    private static SessionDto ToSession(Member member, ClanSettings settings) => new(
+        member.Id, member.Name, member.Rank.Name, member.Rank.Permissions,
+        Tabs.For(member.Rank, settings.TabOrder), member.Rank.IsFounder);
 
     private static Task SignInAsync(HttpContext context, Member member)
     {

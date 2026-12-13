@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { http } from '@/api/http'
 import { useRegisterMutation } from '@/api/use-register-mutation'
+import type { Tab } from './tabs'
 
 export type Permission =
   | 'register.view'
@@ -18,7 +19,15 @@ export type Permission =
   | 'taxes.manage'
   | 'reports.export'
 
-export type Session = { id: number; name: string; rank: string; permissions: Permission[]; isAdmin: boolean }
+export type Session = {
+  id: number
+  name: string
+  rank: string
+  permissions: Permission[]
+  /** The chapters shown to this member, in the clan's order. */
+  tabs: Tab[]
+  isAdmin: boolean
+}
 export type Status = { needsFounding: boolean; clanName: string; member: Session | null }
 
 export type FoundInput = { clanName: string; name: string; login: string; password: string }
@@ -46,6 +55,10 @@ export function useLogin() {
 
 export function useLogout() {
   return useRegisterMutation(() => http.post('/auth/logout'))
+}
+
+export function useSaveTabOrder() {
+  return useRegisterMutation((tabs: Tab[]) => http.put('/tab-order', { tabs }))
 }
 
 export function useChangePassword() {

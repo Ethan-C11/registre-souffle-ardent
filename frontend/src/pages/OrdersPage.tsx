@@ -100,6 +100,7 @@ export function OrdersPage() {
                   <p className="text-sm text-ink-faded">
                     Daté du {formatShort(order.date)} · employé : {order.handler}
                     {order.createdBy !== order.handler && ` · rédigé par ${order.createdBy}`}
+                    {order.contributor && ` · apporté par ${order.contributor}`}
                     {order.dueDate && ` · à livrer pour le ${formatShort(order.dueDate)}`}
                     {order.recurringLabel && ` · commande récurrente « ${order.recurringLabel} »`}
                     {order.closedAt && ` · clos par ${order.closedBy} le ${formatShort(order.closedAt)}`}

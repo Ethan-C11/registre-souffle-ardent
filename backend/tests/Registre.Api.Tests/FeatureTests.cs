@@ -38,13 +38,102 @@ public class FeatureTests : IAsyncLifetime
     private static decimal Number(JsonElement element, string name) => element.GetProperty(name).GetDecimal();
 
     [Fact]
-    public async Task A_plain_member_only_sees_participations()
+    public async Task A_visitor_only_sees_the_wares_and_what_they_sell_for()
     {
-        var member = await _clan.EnrolAsync("Faendal", "Membre");
+        await WareAsync();
+        var visitor = await _clan.EnrolAsync("Faendal", "Visiteur");
 
-        Assert.Equal(2, (await member.Get("/api/participations")).GetArrayLength());
-        foreach (var url in new[] { "/api/items", "/api/members", "/api/orders", "/api/week", "/api/clients", "/api/movements" })
-            Assert.Equal(HttpStatusCode.Forbidden, (await member.GetAsync(url)).StatusCode);
+        var ware = (await visitor.Get("/api/items"))[0];
+        Assert.Equal(9, Number(ware, "sellPrice"));
+        Assert.Equal(1000, ware.GetProperty("quantity").GetInt32());
+        Assert.Equal(JsonValueKind.Null, ware.GetProperty("buyPrice").ValueKind);
+        Assert.Equal(JsonValueKind.Null, ware.GetProperty("contributionValue").ValueKind);
+        foreach (var url in new[]
+        {
+            "/api/participations", "/api/members", "/api/orders", "/api/week", "/api/clients", "/api/movements",
+            "/api/treasury",
+        })
+            Assert.Equal(HttpStatusCode.Forbidden, (await visitor.GetAsync(url)).StatusCode);
+    }
+
+    [Fact]
+    public async Task An_employee_buys_and_sells_and_the_one_who_brought_the_wares_is_credited()
+    {
+        var ware = await WareAsync();
+        var employee = await _clan.EnrolAsync("Orloff", "Membre");
+        var id = (await Chief.Get("/api/members")).EnumerateArray()
+            .Single(m => m.GetProperty("name").GetString() == "Orloff").Id();
+
+        var ticket = (await employee.Post("/api/orders",
+            new { type = "purchase", counterparty = "Orloff", contributorId = id, lines = new[] { Ware(ware, 10, 0) } })).Id();
+        await employee.Post($"/api/orders/{ticket}/fulfill");
+        await TicketAsync("sale", Ware(ware, 1, 9), by: employee);
+        await employee.Post("/api/recurring-orders", new
+        {
+            label = "Fer", type = "purchase", counterparty = "Orloff", intervalDays = 7, nextDate = Day(),
+            active = true, contributorId = id, lines = new[] { Ware(ware, 1, 1) },
+        });
+        await Chief.Post("/api/movements/adjustments",
+            new { itemId = ware, quantity = 2, gold = 0, reason = "Récolte", contributorId = id });
+
+        var share = (await Chief.Get("/api/participations")).EnumerateArray().Single(p => p.Id() == id);
+        Assert.Equal(84, Number(share, "contribution"));
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await employee.PostAsJsonAsync("/api/items", new { name = "Arc" })).StatusCode);
+    }
+
+    [Fact]
+    public async Task The_week_adds_its_own_rent_and_citizenships_to_the_tax()
+    {
+        await Chief.Post("/api/movements/adjustments", new { quantity = 0, gold = 1000, reason = "x" });
+        (await Chief.PutAsJsonAsync("/api/tax-scale", new
+        {
+            brackets = Array.Empty<object>(),
+            sectors = new[] { new { name = "Forge", fee = 500 } },
+            sectorId = (int?)null,
+            citizenshipPrice = 20,
+        })).EnsureSuccessStatusCode();
+        var sector = (await Chief.Get("/api/tax-scale")).GetProperty("sectors")[0].Id();
+
+        async Task<JsonElement> ForecastAsync(string day) =>
+            (await Chief.Get($"/api/week?start={day}&sectorId={sector}")).GetProperty("forecast");
+        async Task ChargeAsync(string day, int? rent, int citizens) =>
+            (await Chief.PutAsJsonAsync("/api/week/charges", new { weekStart = day, rent, citizens })).EnsureSuccessStatusCode();
+
+        await ChargeAsync(Day(-7), 650, 3);
+        Assert.Equal(710, Number(await ForecastAsync(Day(-7)), "total"));
+        // The following week keeps the citizens, and falls back on the usual rent.
+        Assert.Equal(560, Number(await ForecastAsync(Day()), "total"));
+        await ChargeAsync(Day(), 300, 5);
+        Assert.Equal(400, Number(await ForecastAsync(Day()), "total"));
+
+        await Chief.Post("/api/taxes", new { weekStart = Day(), sectorId = sector, amount = 400 });
+        Assert.Equal(100, Number((await Chief.Get("/api/taxes"))[0], "citizenship"));
+        Assert.Equal(HttpStatusCode.Conflict, (await Chief.PutAsJsonAsync("/api/week/charges",
+            new { weekStart = Day(), rent = 1, citizens = 1 })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Admins_arrange_the_tabs_and_choose_which_a_rank_is_shown()
+    {
+        var employee = await _clan.EnrolAsync("Faendal", "Membre");
+        async Task<List<string?>> TabsAsync(HttpClient client) => (await client.Get("/api/auth/status"))
+            .GetProperty("member").GetProperty("tabs").EnumerateArray().Select(t => t.GetString()).ToList();
+
+        (await Chief.PutAsJsonAsync("/api/tab-order", new { tabs = new[] { "tickets", "coffres" } })).EnsureSuccessStatusCode();
+        Assert.Equal(["tickets", "coffres", "participations"], (await TabsAsync(employee)).Take(3));
+        Assert.DoesNotContain("chroniques", await TabsAsync(employee));
+        Assert.Equal(HttpStatusCode.Forbidden, (await employee.GetAsync("/api/movements")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await employee.PutAsJsonAsync("/api/tab-order", new { tabs = Array.Empty<string>() })).StatusCode);
+
+        var rank = (await Chief.Get("/api/ranks")).EnumerateArray().Single(r => r.GetProperty("name").GetString() == "Membre");
+        var permissions = rank.GetProperty("permissions");
+        (await Chief.PutAsJsonAsync($"/api/ranks/{rank.Id()}",
+            new { name = "Membre", permissions, tabs = new[] { "chroniques" } })).EnsureSuccessStatusCode();
+
+        Assert.Equal(["chroniques"], await TabsAsync(employee));
+        Assert.Equal(HttpStatusCode.OK, (await employee.GetAsync("/api/movements")).StatusCode);
     }
 
     [Fact]

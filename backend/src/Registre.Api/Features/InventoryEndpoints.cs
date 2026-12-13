@@ -7,10 +7,10 @@ namespace Registre.Api.Features;
 
 public record ItemRequest(
     string Name, int? CategoryId, decimal BuyPrice, decimal SellPrice, decimal ContributionValue,
-    int? Quantity = null, int SeenQuantity = 0);
+    int? Quantity = null, int SeenQuantity = 0, int? ContributorId = null);
 public record ItemDto(
     int Id, string Name, int? CategoryId, int Quantity,
-    decimal BuyPrice, decimal SellPrice, decimal ContributionValue, bool Archived);
+    decimal? BuyPrice, decimal SellPrice, decimal? ContributionValue, bool Archived);
 
 public record CategoryRequest(int Number, string Name);
 public record CategoryDto(int Id, int Number, string Name);
@@ -18,7 +18,7 @@ public record ClassifyRequest(List<int> ItemIds, int? CategoryId);
 
 public record MovementRequest(
     MovementKind Kind, int MemberId, int? ItemId, int Quantity, decimal Gold, string? Reason);
-public record AdjustmentRequest(int? ItemId, int Quantity, decimal Gold, string? Reason);
+public record AdjustmentRequest(int? ItemId, int Quantity, decimal Gold, string? Reason, int? ContributorId = null);
 public record OffBookRequest(int? ItemId, int Quantity, decimal Gold);
 public record MovementDto(
     int Id, DateTimeOffset OccurredAt, MovementKind Kind, int? ItemId, string? Item, int Quantity, decimal Gold,
@@ -32,10 +32,12 @@ public static class InventoryEndpoints
 
         items.MapGet("/", async (RegistreDbContext db, CurrentMember current) =>
         {
-            await current.RequireAsync(Permissions.RegisterView);
-            return await db.Items.OrderBy(i => i.Name)
+            var viewer = await current.RequireTabOrRegisterAsync(Tabs.Coffers);
+            // A visitor is shown the wares for sale: what is in store and what it sells for, nothing else.
+            var all = viewer.Rank.Permissions.Contains(Permissions.RegisterView);
+            return await db.Items.Where(i => all || !i.Archived).OrderBy(i => i.Name)
                 .Select(i => new ItemDto(i.Id, i.Name, i.CategoryId, i.Quantity,
-                    i.BuyPrice, i.SellPrice, i.ContributionValue, i.Archived))
+                    all ? i.BuyPrice : null, i.SellPrice, all ? i.ContributionValue : null, i.Archived))
                 .ToListAsync();
         });
 
@@ -114,7 +116,7 @@ public static class InventoryEndpoints
 
         categories.MapGet("/", async (RegistreDbContext db, CurrentMember current) =>
         {
-            await current.RequireAsync(Permissions.RegisterView);
+            await current.RequireTabOrRegisterAsync(Tabs.Coffers);
             return await db.Categories.OrderBy(c => c.Number).ThenBy(c => c.Name)
                 .Select(c => new CategoryDto(c.Id, c.Number, c.Name))
                 .ToListAsync();
@@ -181,6 +183,7 @@ public static class InventoryEndpoints
             RegistreDbContext db, CurrentMember current, Calendar calendar) =>
         {
             await current.RequireAsync(Permissions.RegisterView);
+            await current.RequireTabAsync(Tabs.Chronicle);
             var query = db.Movements.AsQueryable();
             if (week is { } day)
             {
@@ -241,7 +244,7 @@ public static class InventoryEndpoints
 
             return await ledger.WriteAsync(async () =>
             {
-                await ledger.RecordAsync(new Movement
+                var movement = new Movement
                 {
                     Kind = MovementKind.Adjustment,
                     RecordedById = actor.Id,
@@ -249,7 +252,9 @@ public static class InventoryEndpoints
                     Quantity = quantity,
                     Gold = gold,
                     Reason = reason,
-                });
+                };
+                await ledger.CreditAsync(movement, await ledger.CheckContributorAsync(request.ContributorId));
+                await ledger.RecordAsync(movement);
                 return Results.NoContent();
             });
         });
@@ -300,14 +305,16 @@ public static class InventoryEndpoints
         if (item.Quantity != request.SeenQuantity)
             throw RegistreException.Conflict("Les réserves ont changé entre-temps : rouvrez la fiche.");
 
-        await ledger.RecordAsync(new Movement
+        var movement = new Movement
         {
             Kind = MovementKind.Adjustment,
             RecordedById = actor.Id,
             ItemId = item.Id,
             Quantity = quantity - item.Quantity,
             Reason = "Stock actuel saisi sur la fiche",
-        });
+        };
+        await ledger.CreditAsync(movement, await ledger.CheckContributorAsync(request.ContributorId));
+        await ledger.RecordAsync(movement);
     }
 
     private static async Task CheckCategoryAsync(RegistreDbContext db, int? categoryId)

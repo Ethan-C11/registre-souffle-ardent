@@ -24,6 +24,7 @@ export type Order = {
   recurringLabel: string | null
   total: number
   lines: Line[]
+  contributor: string | null
 }
 
 export type OrderInput = {
@@ -34,6 +35,7 @@ export type OrderInput = {
   notes: string
   dueDate: string | null
   lines: LineInput[]
+  contributorId: number | null
 }
 
 export type RecurringOrder = {
@@ -48,9 +50,10 @@ export type RecurringOrder = {
   isOffBook: boolean
   total: number
   lines: Line[]
+  contributorId: number | null
 }
 
-export type RecurringOrderInput = Pick<OrderInput, 'type' | 'counterparty' | 'notes' | 'lines'> & {
+export type RecurringOrderInput = Pick<OrderInput, 'type' | 'counterparty' | 'notes' | 'lines' | 'contributorId'> & {
   label: string
   intervalDays: number
   nextDate: string

@@ -5,6 +5,7 @@ import { RpDateField } from '@/components/ui/RpDateField'
 import { useStatus } from '@/features/auth/api'
 import { useItems } from '@/features/inventory/api'
 import { useMembers } from '@/features/members/api'
+import { ContributorField } from '@/features/members/ContributorField'
 import { useParties } from '@/features/parties/api'
 import { toIsoDate } from '@/lib/tamriel-date'
 import {
@@ -48,6 +49,7 @@ export function OrderFolio({ mode, recurring, onClose }: OrderFolioProps) {
   const [intervalDays, setIntervalDays] = useState(String(recurring?.intervalDays ?? 7))
   const [active, setActive] = useState(recurring?.active ?? true)
   const [isOffBook, setOffBook] = useState(recurring?.isOffBook ?? false)
+  const [contributorId, setContributorId] = useState(String(recurring?.contributorId ?? ''))
   const [lines, setLines] = useState(() => recurring?.lines.map(draftLine) ?? [draftLine()])
 
   // A one-off dealing kept off the books has no other side, date or employee: none of it would be stored.
@@ -56,7 +58,8 @@ export function OrderFolio({ mode, recurring, onClose }: OrderFolioProps) {
   const known = (bringsCoin(type) ? clients.data : suppliers.data) ?? []
 
   function submit() {
-    const common = { type, counterparty, notes, lines: toLines(lines) }
+    const contributor = type === 'purchase' && contributorId ? Number(contributorId) : null
+    const common = { type, counterparty, notes, lines: toLines(lines), contributorId: contributor }
     if (unrecorded) {
       offBookOrder.mutate({ type, lines: common.lines }, { onSuccess: onClose })
     } else if (mode === 'order') {
@@ -176,6 +179,7 @@ export function OrderFolio({ mode, recurring, onClose }: OrderFolioProps) {
         </>
       )}
       <LinesEditor type={type} items={items.data ?? []} lines={lines} onChange={setLines} />
+      {!unrecorded && type === 'purchase' && <ContributorField value={contributorId} onChange={setContributorId} />}
       {!unrecorded && (
         <Field label="Détails" className="sm:col-span-2">
           <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} />
