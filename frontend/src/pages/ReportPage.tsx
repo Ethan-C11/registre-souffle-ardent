@@ -17,7 +17,7 @@ export function ReportPage() {
       <div className="mb-5 flex flex-wrap justify-between gap-3 print:hidden">
         <WeekPicker value={week} onChange={(next) => setParams({ semaine: next }, { replace: true })} />
         <Button disabled={!report.data} onClick={() => window.print()}>
-          Tirer une copie scellée
+          Imprimer le rapport
         </Button>
       </div>
       <QueryView query={report}>{(data) => <ReportScroll report={data} />}</QueryView>

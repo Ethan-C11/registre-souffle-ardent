@@ -187,7 +187,7 @@ public static class OrderEndpoints
                 var order = await LoadRecurringAsync(db, id, actor);
                 // A leaf opened before a ticket was drawn up would otherwise bring its date back.
                 if (request.SeenNextDate != order.NextDate)
-                    throw RegistreException.Conflict("L'échéance a changé entre-temps : refermez ce feuillet et rouvrez-le.");
+                    throw RegistreException.Conflict("L'échéance a changé entre-temps : fermez ce formulaire et rouvrez-le.");
                 await ApplyAsync(db, order, request);
                 return new { order.Id };
             });
@@ -274,7 +274,7 @@ public static class OrderEndpoints
         var order = await db.Orders.Include(o => o.Lines)
             .SingleOrDefaultAsync(o => o.Id == id)
             ?? throw RegistreException.NotFound();
-        if (order.Status != OrderStatus.Open) throw RegistreException.Conflict("Ce ticket est déjà clos.");
+        if (order.Status != OrderStatus.Open) throw RegistreException.Conflict("Ce ticket est déjà terminé.");
         return order;
     }
 
@@ -313,13 +313,13 @@ public static class OrderEndpoints
 
         var ids = result.Where(l => l.ItemId != null).Select(l => l.ItemId!.Value).Distinct().ToList();
         if (await db.Items.CountAsync(i => ids.Contains(i.Id) && !i.Archived) != ids.Count)
-            throw RegistreException.Invalid("Marchandise inconnue ou rayée du registre.");
+            throw RegistreException.Invalid("Marchandise inconnue ou supprimée.");
         return result;
     }
 
     private static async Task ApplyAsync(RegistreDbContext db, RecurringOrder order, RecurringOrderRequest request)
     {
-        if (request.IntervalDays is < 1 or > 365) throw RegistreException.Invalid("La cadence va de 1 à 365 jours.");
+        if (request.IntervalDays is < 1 or > 365) throw RegistreException.Invalid("La fréquence va de 1 à 365 jours.");
 
         order.Label = Check.Name(request.Label, "Intitulé");
         order.Type = request.Type;

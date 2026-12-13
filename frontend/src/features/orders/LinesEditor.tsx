@@ -96,7 +96,7 @@ export function LinesEditor({ type, items, lines, onChange }: LinesEditorProps) 
           </Field>
           {lines.length > 1 && (
             <Button variant="link" size="sm" onClick={() => onChange(lines.filter((l) => l.key !== line.key))}>
-              Biffer
+              Supprimer
             </Button>
           )}
         </div>

@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Registre.Api.Common;
 
 namespace Registre.Api.Data;
@@ -27,22 +27,15 @@ public static class Seed
                     ],
                     Tabs = [.. Tabs.All],
                 },
-                // An employee: everything needed to buy and sell, at once or on a schedule.
+                // Looks, and writes nothing.
                 new Rank
                 {
                     Name = "Membre",
-                    Permissions =
-                    [
-                        Permissions.RegisterView, Permissions.OrdersManage, Permissions.OrdersFulfill,
-                        Permissions.SuppliersManage, Permissions.ExpensesSubmit,
-                    ],
-                    Tabs =
-                    [
-                        Tabs.Coffers, Tabs.Participations, Tabs.Tickets, Tabs.Recurring,
-                        Tabs.Clients, Tabs.Suppliers, Tabs.Expenses,
-                    ],
+                    Permissions = [Permissions.RegisterView],
+                    Tabs = [Tabs.Coffers, Tabs.Participations, Tabs.Suppliers],
                 },
-                new Rank { Name = "Visiteur", Tabs = [Tabs.Coffers], IsDefault = true });
+                // A newcomer waits here, shown nothing, until an admin gives them their rank.
+                new Rank { Name = "Visiteur", IsDefault = true });
         }
         else
         {

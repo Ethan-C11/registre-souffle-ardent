@@ -24,7 +24,7 @@ export function PartyFolio({ kind, party, onClose }: PartyFolioProps) {
   return (
     <Folio
       title={party ? `Modifier « ${party.name} »` : kind === 'clients' ? 'Nouveau client' : 'Nouveau fournisseur'}
-      submitLabel="Inscrire"
+      submitLabel="Enregistrer"
       pending={save.isPending}
       error={save.error}
       onClose={onClose}
@@ -65,7 +65,7 @@ export function PartyFolio({ kind, party, onClose }: PartyFolioProps) {
                 <MoneyInput required value={product.price} onChange={(e) => update(index, { price: e.target.value })} />
               </Field>
               <Button variant="link" size="sm" onClick={() => setProducts(products.filter((_, i) => i !== index))}>
-                Biffer
+                Supprimer
               </Button>
             </div>
           ))}
@@ -76,7 +76,7 @@ export function PartyFolio({ kind, party, onClose }: PartyFolioProps) {
           </div>
         </div>
       )}
-      <Field label="Annotations" className="sm:col-span-2">
+      <Field label="Remarques" className="sm:col-span-2">
         <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} />
       </Field>
     </Folio>

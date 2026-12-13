@@ -226,27 +226,19 @@ public class ExpenseNote
 public class TaxBracket
 {
     public int Id { get; set; }
-    /// <summary>Profit from which this rate applies, up to the next bracket.</summary>
+    /// <summary>Sum from which this rate applies, up to the next bracket.</summary>
     public decimal From { get; set; }
     public decimal Rate { get; set; }
-}
-
-/// <summary>A trade and the fixed weekly licence it pays.</summary>
-public class TaxSector
-{
-    public int Id { get; set; }
-    public required string Name { get; set; }
-    public decimal Fee { get; set; }
 }
 
 public class TaxRecord
 {
     public int Id { get; set; }
     public DateOnly WeekStart { get; set; }
-    public decimal Profit { get; set; }
-    public decimal Taille { get; set; }
-    public decimal Fee { get; set; }
-    public string SectorName { get; set; } = "";
+    /// <summary>The sum the rates applied to.</summary>
+    public decimal Base { get; set; }
+    public decimal Tax { get; set; }
+    public decimal Rent { get; set; }
     public decimal Citizenship { get; set; }
     /// <summary>What was actually paid, which may differ from the forecast.</summary>
     public decimal Amount { get; set; }
@@ -258,7 +250,7 @@ public class WeekCharge
 {
     public int Id { get; set; }
     public DateOnly WeekStart { get; set; }
-    /// <summary>Without one, the licence of the sector is the rent.</summary>
+    /// <summary>Without one, the rent of the scale applies.</summary>
     public decimal? Rent { get; set; }
     public int Citizens { get; set; }
 }
@@ -267,8 +259,13 @@ public class ClanSettings
 {
     public int Id { get; set; }
     public string ClanName { get; set; } = "Le Souffle Ardent";
-    public int? SectorId { get; set; }
+    /// <summary>The usual rent and number of citizenships, which a week may change.</summary>
+    public decimal Rent { get; set; }
+    public int Citizens { get; set; }
     public decimal CitizenshipPrice { get; set; }
+    /// <summary>On profit, what was paid out is taken off; otherwise the tax is on turnover.</summary>
+    public bool TaxOnProfit { get; set; } = true;
+    public List<string> TaxBase { get; set; } = [.. Common.TaxFlows.All];
     public List<string> TabOrder { get; set; } = [];
     /// <summary>Net coin of the unrecorded dealings: a bare sum, with no line, author or date.</summary>
     public decimal OffBookGold { get; set; }

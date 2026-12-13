@@ -32,6 +32,7 @@ export type Status = { needsFounding: boolean; clanName: string; member: Session
 
 export type FoundInput = { clanName: string; name: string; login: string; password: string }
 export type LoginInput = { login: string; password: string }
+export type RegisterInput = { name: string; login: string; password: string }
 export type PasswordInput = { current: string; next: string }
 
 export function useStatus() {
@@ -51,6 +52,10 @@ export function useFoundClan() {
 
 export function useLogin() {
   return useRegisterMutation((input: LoginInput) => http.post('/auth/login', input))
+}
+
+export function useRegister() {
+  return useRegisterMutation((input: RegisterInput) => http.post('/auth/register', input))
 }
 
 export function useLogout() {

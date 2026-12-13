@@ -13,7 +13,7 @@ export function MovementTable({ movements }: { movements: Movement[] }) {
           <th>Marchandise</th>
           <th>Septims</th>
           <th>Par</th>
-          <th>Annotation</th>
+          <th>Remarque</th>
         </tr>
       </thead>
       <tbody>

@@ -12,7 +12,7 @@ export function SalaryFolio({ member, onClose }: { member: Member; onClose: () =
   return (
     <Folio
       title={`Salaire : ${member.name}`}
-      submitLabel="Verser"
+      submitLabel="Payer"
       pending={pay.isPending}
       error={pay.error}
       onClose={onClose}
@@ -26,7 +26,7 @@ export function SalaryFolio({ member, onClose }: { member: Member; onClose: () =
       <Field label="Montant (septims)">
         <MoneyInput required value={amount} onChange={(e) => setAmount(e.target.value)} />
       </Field>
-      <Field label="Annotation">
+      <Field label="Remarque">
         <Input value={reason} onChange={(e) => setReason(e.target.value)} />
       </Field>
     </Folio>

@@ -10,6 +10,7 @@ namespace Registre.Api.Features;
 
 public record FoundClanRequest(string ClanName, string Name, string Login, string Password);
 public record LoginRequest(string Login, string Password);
+public record RegisterRequest(string Name, string Login, string Password);
 public record PasswordRequest(string Current, string Next);
 
 public record SessionDto(
@@ -20,6 +21,8 @@ public record StatusDto(bool NeedsFounding, string ClanName, SessionDto? Member)
 public static class AuthEndpoints
 {
     public const string LoginLimiter = "login";
+    public const string RegisterLimiter = "register";
+    private const int MaxWaiting = 50;
 
     public static void MapAuth(this IEndpointRouteBuilder api)
     {
@@ -55,6 +58,35 @@ public static class AuthEndpoints
             return ToSession(member, await db.Settings.SingleAsync());
         }).RequireRateLimiting(LoginLimiter);
 
+        // Anyone may ask to join: the account waits, shown nothing, until an admin gives it a rank.
+        group.MapPost("/register", async (
+            RegisterRequest request, RegistreDbContext db, Ledger ledger, HttpContext context) =>
+        {
+            var member = await ledger.WriteAsync(async () =>
+            {
+                if (!await db.Members.AnyAsync()) throw RegistreException.Conflict("Le clan n'est pas encore fondé.");
+                var rank = await db.Ranks.SingleAsync(r => r.IsDefault);
+                if (await db.Members.CountAsync(m => m.RankId == rank.Id && m.LeftAt == null) >= MaxWaiting)
+                    throw RegistreException.Conflict("Trop de comptes attendent leur rôle : prévenez un Admin.");
+
+                var name = Check.Name(request.Name, "Votre nom");
+                var lowered = name.ToLower();
+                if (await db.Members.AnyAsync(m => m.Name.ToLower() == lowered))
+                    throw RegistreException.Conflict("Ce nom figure déjà au registre.");
+                var login = Passwords.Login(request.Login);
+                if (await db.Members.AnyAsync(m => m.Login == login))
+                    throw RegistreException.Conflict("Ce nom d'accès est déjà pris.");
+
+                var newcomer = new Member { Name = name, Rank = rank, Login = login, JoinedAt = DateTimeOffset.UtcNow };
+                newcomer.PasswordHash = Passwords.Hash(newcomer, request.Password);
+                db.Members.Add(newcomer);
+                return newcomer;
+            });
+
+            await SignInAsync(context, member);
+            return ToSession(member, await db.Settings.SingleAsync());
+        }).RequireRateLimiting(RegisterLimiter);
+
         group.MapPost("/login", async (
             LoginRequest request, RegistreDbContext db, LoginThrottle throttle, HttpContext context) =>
         {
@@ -64,7 +96,7 @@ public static class AuthEndpoints
             var member = await db.Members.Include(m => m.Rank)
                 .SingleOrDefaultAsync(m => m.Login == login && m.LeftAt == null);
             if (!Passwords.Verify(member, request.Password ?? "") || member is null)
-                throw new RegistreException(StatusCodes.Status401Unauthorized, "Nom ou mot de passe inconnu des gardes.");
+                throw new RegistreException(StatusCodes.Status401Unauthorized, "Nom d'accès ou mot de passe incorrect.");
 
             throttle.Succeeded(login, place);
             await SignInAsync(context, member);
@@ -147,7 +179,7 @@ public static class Passwords
     public static string Hash(Member member, string? password)
     {
         if (password is null || password.Length is < 8 or > MaxLength)
-            throw RegistreException.Invalid($"Le mot de passe doit compter de 8 à {MaxLength} signes.");
+            throw RegistreException.Invalid($"Le mot de passe doit compter de 8 à {MaxLength} caractères.");
         return Hasher.HashPassword(member, password);
     }
 

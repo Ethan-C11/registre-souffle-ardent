@@ -75,5 +75,8 @@ public static class ClientExtensions
         return content.Length == 0 ? default : JsonSerializer.Deserialize<JsonElement>(content);
     }
 
+    public static async Task Put(this HttpClient client, string url, object body) =>
+        (await client.PutAsJsonAsync(url, body)).EnsureSuccessStatusCode();
+
     public static int Id(this JsonElement element) => element.GetProperty("id").GetInt32();
 }

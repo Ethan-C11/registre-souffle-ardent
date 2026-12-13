@@ -12,7 +12,7 @@ export function ContributorField({ value, onChange }: ContributorFieldProps) {
       <Select value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="">Personne</option>
         {members.data
-          ?.filter((member) => !member.leftAt)
+          ?.filter((member) => !member.leftAt && !member.waiting)
           .map((member) => (
             <option key={member.id} value={member.id}>
               {member.name}

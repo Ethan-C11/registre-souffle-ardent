@@ -19,7 +19,7 @@ export function ExpenseFolio({ onClose }: { onClose: () => void }) {
   return (
     <Folio
       title="Nouvelle note de frais"
-      submitLabel="Déposer"
+      submitLabel="Ajouter"
       pending={submit.isPending}
       error={submit.error}
       onClose={onClose}
@@ -33,7 +33,7 @@ export function ExpenseFolio({ onClose }: { onClose: () => void }) {
       <Field label="Qui a avancé les septims">
         <Select required value={memberId} onChange={(e) => setMemberId(e.target.value)}>
           {members.data
-            ?.filter((member) => !member.leftAt)
+            ?.filter((member) => !member.leftAt && !member.waiting)
             .map((member) => (
               <option key={member.id} value={member.id}>
                 {member.name}

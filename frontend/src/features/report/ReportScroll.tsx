@@ -27,7 +27,7 @@ export function ReportScroll({ report }: { report: Report }) {
     <article className="border-4 border-double border-rule p-6 sm:p-10">
       <header className="text-center">
         <p className="text-sm tracking-[0.3em] uppercase">
-          Feuillets du registre
+          Rapport de la semaine
         </p>
         <h1 className="text-3xl">{report.clanName}</h1>
         <p className="italic">
@@ -48,7 +48,7 @@ export function ReportScroll({ report }: { report: Report }) {
         </dl>
       </Section>
 
-      <Section title="Mouvements consignés">
+      <Section title="Mouvements enregistrés">
         {report.movements.length === 0 ? (
           <p className="italic">Nul mouvement cette semaine.</p>
         ) : (
@@ -86,20 +86,20 @@ export function ReportScroll({ report }: { report: Report }) {
 
       <Section title="Fiscalité">
         <p>
-          Résultat déclaré de la semaine : {signed(report.official.result)}. Bénéfice imposable :{' '}
-          {septims(report.forecast.profit)}.
+          Résultat déclaré de la semaine : {signed(report.official.result)}.{' '}
+          {report.forecast.onProfit ? 'Bénéfice imposable' : "Chiffre d'affaires imposable"} :{' '}
+          {septims(report.forecast.base)}.
         </p>
         {tax ? (
           <p>
-            Taille de {septims(tax.taille)}, loyer de {septims(tax.fee)}
-            {tax.sectorName && ` (${tax.sectorName})`} et citoyenneté de {septims(tax.citizenship)}. Acquitté le {formatLong(tax.paidAt)} :{' '}
-            <strong>{septims(tax.amount)}</strong>.
+            Taxe de {septims(tax.tax)}, loyer de {septims(tax.rent)} et citoyenneté de {septims(tax.citizenship)}.
+            Payé le {formatLong(tax.paidAt)} : <strong>{septims(tax.amount)}</strong>.
           </p>
         ) : (
           <p>
-            Prévision : Taille de {septims(report.forecast.taille)}, loyer de {septims(report.forecast.fee)} et citoyenneté
-            de {septims(report.forecast.citizenship)}, soit{' '}
-            <strong>{septims(report.forecast.total)}</strong>. <em>Elle reste due à la châtellerie.</em>
+            Prévision : taxe de {septims(report.forecast.tax)}, loyer de {septims(report.forecast.rent)} et citoyenneté
+            de {septims(report.forecast.citizenship)}, soit <strong>{septims(report.forecast.total)}</strong>.{' '}
+            <em>Elle reste à payer.</em>
           </p>
         )}
       </Section>

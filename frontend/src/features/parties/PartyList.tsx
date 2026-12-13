@@ -83,7 +83,7 @@ export function PartyList({ kind }: { kind: PartyKind }) {
                       <Button variant="link" size="sm" onClick={() => setOpen({ party })}>
                         Modifier
                       </Button>
-                      <ConfirmButton label="Rayer" confirm="Rayer ?" onConfirm={() => remove.mutate(party.id)} />
+                      <ConfirmButton label="Supprimer" confirm="Supprimer ?" onConfirm={() => remove.mutate(party.id)} />
                     </>
                   )}
                 </div>

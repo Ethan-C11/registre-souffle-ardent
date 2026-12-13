@@ -79,7 +79,7 @@ export const TRADE_HINTS: Record<TradeType, string> = {
 }
 export const STATUS_LABELS: Record<OrderStatus, string> = {
   open: 'En cours',
-  fulfilled: 'Honoré',
+  fulfilled: 'Validé',
   cancelled: 'Annulé',
 }
 

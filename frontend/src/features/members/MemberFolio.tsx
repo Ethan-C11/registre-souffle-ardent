@@ -18,8 +18,8 @@ export function MemberFolio({ member, onClose }: { member: Member | null; onClos
 
   return (
     <Folio
-      title={member ? `Modifier la fiche de ${member.name}` : 'Accueillir un nouveau membre'}
-      submitLabel="Inscrire"
+      title={member ? `Modifier la fiche de ${member.name}` : 'Ajouter un membre'}
+      submitLabel="Enregistrer"
       pending={save.isPending}
       error={save.error}
       onClose={onClose}
@@ -61,7 +61,7 @@ export function MemberFolio({ member, onClose }: { member: Member | null; onClos
           />
         </Field>
       )}
-      <Field label="Annotations" className="sm:col-span-2">
+      <Field label="Remarques" className="sm:col-span-2">
         <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} />
       </Field>
     </Folio>

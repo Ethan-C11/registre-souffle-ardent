@@ -45,6 +45,9 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy(AuthEndpoints.LoginLimiter, context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "local",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 100, Window = TimeSpan.FromMinutes(1) }));
+    options.AddPolicy(AuthEndpoints.RegisterLimiter, context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "local",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromHours(1) }));
 });
 
 var app = builder.Build();

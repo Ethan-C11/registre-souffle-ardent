@@ -31,8 +31,8 @@ export function MembersPage() {
 
   return (
     <>
-      <PageHeader title="La Compagnie" motto="Ceux qui portent nos couleurs, et ce qu'ils ont traité.">
-        {canManage && <Button onClick={() => setOpen({ kind: 'member', member: null })}>Accueillir un membre</Button>}
+      <PageHeader title="La Compagnie" motto="Les membres du clan et leurs tickets.">
+        {canManage && <Button onClick={() => setOpen({ kind: 'member', member: null })}>Ajouter un membre</Button>}
       </PageHeader>
 
       {open?.kind === 'member' && (
@@ -105,7 +105,7 @@ export function MembersPage() {
                               {member.id !== myId && (
                                 <ConfirmButton
                                   label="Retirer"
-                                  confirm="Rayer du clan ?"
+                                  confirm="Retirer du clan ?"
                                   onConfirm={() => dismiss.mutate(member.id)}
                                 />
                               )}
@@ -114,7 +114,7 @@ export function MembersPage() {
                           {member.leftAt && canManage && (
                             <ConfirmButton
                               label="Réintégrer"
-                              confirm="Rappeler au clan ?"
+                              confirm="Réintégrer dans le clan ?"
                               onConfirm={() => reinstate.mutate(member.id)}
                             />
                           )}
@@ -127,7 +127,7 @@ export function MembersPage() {
             {all.some((member) => member.leftAt) && (
               <div className="mt-3">
                 <Checkbox
-                  label="Montrer les anciens"
+                  label="Afficher les anciens"
                   checked={showDeparted}
                   onChange={(e) => setShowDeparted(e.target.checked)}
                 />

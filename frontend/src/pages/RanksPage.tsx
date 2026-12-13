@@ -42,15 +42,15 @@ export function RanksPage() {
                   {rank.permissions.map((permission) => (
                     <li key={permission}>{PERMISSION_LABELS[permission]}</li>
                   ))}
-                  {rank.permissions.length === 0 && <li>Aucun privilège : consulter seulement</li>}
+                  {rank.permissions.length === 0 && <li>Aucun droit</li>}
                 </ul>
                 {canManage && (
                   <div className="flex gap-3">
                     <Button variant="link" size="sm" onClick={() => setOpen({ rank })}>
                       Modifier
                     </Button>
-                    {!rank.isFounder && (
-                      <ConfirmButton label="Abolir" confirm="Abolir ce rôle ?" onConfirm={() => remove.mutate(rank.id)} />
+                    {!rank.isFounder && !rank.isDefault && (
+                      <ConfirmButton label="Supprimer" confirm="Supprimer ce rôle ?" onConfirm={() => remove.mutate(rank.id)} />
                     )}
                   </div>
                 )}

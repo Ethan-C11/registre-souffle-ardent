@@ -22,13 +22,13 @@ export function ExpensesPage() {
   return (
     <>
       <PageHeader title="Les Notes de frais" motto="Ce que l'un a avancé pour le bien de tous.">
-        {canSubmit && <Button onClick={() => setWriting(true)}>Déposer une note</Button>}
+        {canSubmit && <Button onClick={() => setWriting(true)}>Ajouter une note</Button>}
       </PageHeader>
 
       {writing && <ExpenseFolio onClose={() => setWriting(false)} />}
       <ActionError errors={[pay.error, refuse.error]} />
 
-      <QueryView query={expenses} empty="Aucune note de frais n'a été déposée.">
+      <QueryView query={expenses} empty="Aucune note de frais n'a été ajoutée.">
         {(all) => (
           <Table>
             <thead>
@@ -59,7 +59,7 @@ export function ExpensesPage() {
                       <span className="flex justify-end gap-3">
                         <ConfirmButton
                           label="Rembourser"
-                          confirm="Sortir les septims ?"
+                          confirm="Payer cette note ?"
                           disabled={pay.isPending}
                           onConfirm={() => pay.mutate(expense.id)}
                         />

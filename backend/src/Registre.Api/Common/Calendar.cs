@@ -7,7 +7,7 @@ public class Calendar(IConfiguration configuration)
         TimeZoneInfo.FindSystemTimeZoneById(configuration["Clan:TimeZone"] ?? "Europe/Paris");
 
     public static DateOnly Check(DateOnly date) =>
-        date.Year is >= 2000 and <= 2999 ? date : throw RegistreException.Invalid("Cette date sort du calendrier.");
+        date.Year is >= 2000 and <= 2999 ? date : throw RegistreException.Invalid("Date invalide.");
 
     public static DateOnly WeekStartOf(DateOnly date) => Check(date).AddDays(-(((int)date.DayOfWeek + 6) % 7));
 

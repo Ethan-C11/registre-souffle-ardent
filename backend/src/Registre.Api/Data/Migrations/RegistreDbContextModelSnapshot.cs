@@ -54,6 +54,9 @@ namespace Registre.Api.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<int>("Citizens")
+                        .HasColumnType("integer");
+
                     b.Property<decimal>("CitizenshipPrice")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
@@ -66,12 +69,20 @@ namespace Registre.Api.Data.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
-                    b.Property<int?>("SectorId")
-                        .HasColumnType("integer");
+                    b.Property<decimal>("Rent")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
 
                     b.PrimitiveCollection<List<string>>("TabOrder")
                         .IsRequired()
                         .HasColumnType("text[]");
+
+                    b.PrimitiveCollection<List<string>>("TaxBase")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.Property<bool>("TaxOnProfit")
+                        .HasColumnType("boolean");
 
                     b.HasKey("Id");
 
@@ -613,26 +624,22 @@ namespace Registre.Api.Data.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
-                    b.Property<decimal>("Citizenship")
+                    b.Property<decimal>("Base")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
-                    b.Property<decimal>("Fee")
+                    b.Property<decimal>("Citizenship")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
                     b.Property<DateTimeOffset>("PaidAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<decimal>("Profit")
+                    b.Property<decimal>("Rent")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
-                    b.Property<string>("SectorName")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<decimal>("Taille")
+                    b.Property<decimal>("Tax")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
@@ -645,30 +652,6 @@ namespace Registre.Api.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("TaxRecords");
-                });
-
-            modelBuilder.Entity("Registre.Api.Data.TaxSector", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<decimal>("Fee")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("numeric(18,2)");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("Name")
-                        .IsUnique();
-
-                    b.ToTable("TaxSectors");
                 });
 
             modelBuilder.Entity("Registre.Api.Data.WeekCharge", b =>

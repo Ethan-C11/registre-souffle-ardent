@@ -27,7 +27,7 @@ public static class Protection
                 if (!reads && !request.Headers.ContainsKey(RequestHeader))
                 {
                     context.Response.StatusCode = StatusCodes.Status403Forbidden;
-                    await context.Response.WriteAsJsonAsync(new { message = "Ce message ne vient pas du registre." });
+                    await context.Response.WriteAsJsonAsync(new { message = "Requête refusée." });
                     return;
                 }
             }

@@ -20,7 +20,7 @@ export function CategoryPanel({ onClose }: { onClose: () => void }) {
       </div>
       <div className="mt-4">
         <Button variant="quill" onClick={onClose}>
-          Refermer
+          Fermer
         </Button>
       </div>
     </section>
@@ -49,9 +49,9 @@ function CategoryRow({ category, next }: { category: Category | null; next: numb
         <Input required value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
       <Button type="submit" variant="link" size="sm" disabled={save.isPending}>
-        {category ? 'Inscrire' : 'Ajouter'}
+        {category ? 'Enregistrer' : 'Ajouter'}
       </Button>
-      {category && <ConfirmButton label="Rayer" confirm="Rayer ?" onConfirm={() => remove.mutate(category.id)} />}
+      {category && <ConfirmButton label="Supprimer" confirm="Supprimer ?" onConfirm={() => remove.mutate(category.id)} />}
       <ActionError errors={[save.error, remove.error]} />
     </form>
   )

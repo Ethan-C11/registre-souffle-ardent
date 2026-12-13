@@ -32,7 +32,7 @@ export function Folio({ title, submitLabel, pending, error, onSubmit, onClose, c
           {submitLabel}
         </Button>
         <Button variant="quill" onClick={onClose}>
-          Refermer
+          Fermer
         </Button>
       </div>
     </form>

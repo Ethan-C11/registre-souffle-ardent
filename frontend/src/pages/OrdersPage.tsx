@@ -56,8 +56,8 @@ export function OrdersPage() {
 
   return (
     <>
-      <PageHeader title="Les Tickets" motto="Commandes passées et reçues, avec la parole donnée.">
-        {canManage && <Button onClick={() => setWriting(true)}>Rédiger un ticket</Button>}
+      <PageHeader title="Les Tickets" motto="Les commandes passées et reçues.">
+        {canManage && <Button onClick={() => setWriting(true)}>Créer un ticket</Button>}
       </PageHeader>
 
       {writing && <OrderFolio mode="order" onClose={() => setWriting(false)} />}
@@ -72,7 +72,7 @@ export function OrdersPage() {
         </p>
       )}
 
-      <Field label="Feuilleter les tickets" className="mb-4 w-52">
+      <Field label="Afficher les tickets" className="mb-4 w-52">
         <Select value={status} onChange={(e) => setStatus(e.target.value as OrderStatus | '')}>
           <option value="">Tous</option>
           {Object.entries(STATUS_LABELS).map(([value, label]) => (
@@ -83,10 +83,10 @@ export function OrdersPage() {
         </Select>
       </Field>
 
-      <QueryView query={orders} empty="Aucun ticket n'a encore été scellé.">
+      <QueryView query={orders} empty="Aucun ticket n'a encore été créé.">
         {(all) => {
           const shown = all.filter((order) => !status || order.status === status)
-          if (shown.length === 0) return <p className="text-ink-faded italic">Aucun ticket sous cette rubrique.</p>
+          if (shown.length === 0) return <p className="text-ink-faded italic">Aucun ticket dans cette liste.</p>
           return (
             <ul className="flex flex-col gap-4">
               {shown.map((order) => (
@@ -99,11 +99,11 @@ export function OrdersPage() {
                   </div>
                   <p className="text-sm text-ink-faded">
                     Daté du {formatShort(order.date)} · employé : {order.handler}
-                    {order.createdBy !== order.handler && ` · rédigé par ${order.createdBy}`}
+                    {order.createdBy !== order.handler && ` · créé par ${order.createdBy}`}
                     {order.contributor && ` · apporté par ${order.contributor}`}
                     {order.dueDate && ` · à livrer pour le ${formatShort(order.dueDate)}`}
                     {order.recurringLabel && ` · commande récurrente « ${order.recurringLabel} »`}
-                    {order.closedAt && ` · clos par ${order.closedBy} le ${formatShort(order.closedAt)}`}
+                    {order.closedAt && ` · terminé par ${order.closedBy} le ${formatShort(order.closedAt)}`}
                   </p>
                   <ul className="my-2">
                     {order.lines.map((line, index) => (
@@ -121,7 +121,7 @@ export function OrdersPage() {
                       <span className="flex gap-4">
                         {canFulfill && (
                           <ConfirmButton
-                            label="Honorer"
+                            label="Valider"
                             confirm={confirmation(order.type)}
                             disabled={fulfill.isPending}
                             onConfirm={() => fulfill.mutate(order.id)}
@@ -130,7 +130,7 @@ export function OrdersPage() {
                         {canManage && (
                           <ConfirmButton
                             label="Annuler"
-                            confirm="Déchirer le ticket ?"
+                            confirm="Annuler le ticket ?"
                             onConfirm={() => cancel.mutate(order.id)}
                           />
                         )}

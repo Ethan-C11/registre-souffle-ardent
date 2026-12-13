@@ -82,7 +82,7 @@ export function RegisterLayout({ clanName, member }: { clanName: string; member:
             Mot de passe
           </NavLink>
           <Button variant="link" size="sm" onClick={() => logout.mutate()}>
-            Fermer le registre
+            Se déconnecter
           </Button>
         </div>
       </aside>

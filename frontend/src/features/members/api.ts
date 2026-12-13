@@ -20,6 +20,8 @@ export type Member = {
   sales: number
   purchases: number
   lastTicket: string | null
+  /** Signed up, and not yet given a rank. */
+  waiting: boolean
 }
 
 export type Participation = { id: number; name: string; rank: string; contribution: number }

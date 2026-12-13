@@ -25,7 +25,7 @@ export function ItemFolio({ item, categoryId, onClose }: ItemFolioProps) {
   return (
     <Folio
       title={item ? `Modifier « ${item.name} »` : 'Nouvelle marchandise'}
-      submitLabel="Inscrire"
+      submitLabel="Enregistrer"
       pending={save.isPending}
       error={save.error}
       onClose={onClose}

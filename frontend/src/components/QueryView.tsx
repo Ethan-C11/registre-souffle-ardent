@@ -10,13 +10,13 @@ type QueryViewProps<T> = {
 
 /** Loading, failure, empty and filled states of a page of the register. */
 export function QueryView<T>({ query, empty, children }: QueryViewProps<T>) {
-  if (query.isPending) return <p className="text-ink-faded italic">Le scribe tourne les pages…</p>
+  if (query.isPending) return <p className="text-ink-faded italic">Chargement…</p>
   if (query.data === undefined) {
     return (
       <p role="alert" className="text-wax">
         {query.error?.message}{' '}
         <Button variant="link" onClick={() => void query.refetch()}>
-          Relire
+          Réessayer
         </Button>
       </p>
     )

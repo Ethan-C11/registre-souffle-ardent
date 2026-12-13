@@ -99,7 +99,7 @@ export function OrderFolio({ mode, recurring, onClose }: OrderFolioProps) {
   return (
     <Folio
       title={title}
-      submitLabel={unrecorded ? 'Effectuer' : 'Sceller'}
+      submitLabel={unrecorded ? 'Effectuer' : 'Enregistrer'}
       pending={mutation.isPending}
       error={mutation.error}
       onSubmit={submit}
@@ -122,7 +122,7 @@ export function OrderFolio({ mode, recurring, onClose }: OrderFolioProps) {
           <Input required value={label} onChange={(e) => setLabel(e.target.value)} />
         </Field>
       )}
-      <Field label="Nature">
+      <Field label="Type">
         <Select value={type} onChange={(e) => chooseType(parseTradeType(e.target.value))}>
           {Object.entries(TRADE_LABELS).map(([value, name]) => (
             <option key={value} value={value}>
@@ -153,7 +153,7 @@ export function OrderFolio({ mode, recurring, onClose }: OrderFolioProps) {
           <Field label="Employé">
             <Select required value={handlerId} onChange={(e) => setHandlerId(e.target.value)}>
               {members.data
-                ?.filter((member) => !member.leftAt)
+                ?.filter((member) => !member.leftAt && !member.waiting)
                 .map((member) => (
                   <option key={member.id} value={member.id}>
                     {member.name}

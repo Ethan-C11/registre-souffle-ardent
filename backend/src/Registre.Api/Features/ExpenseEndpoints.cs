@@ -33,7 +33,7 @@ public static class ExpenseEndpoints
             var date = Calendar.Check(request.Date ?? calendar.Today);
             if (date > calendar.Today) throw RegistreException.Invalid("Une note ne peut être datée de demain.");
             var amount = Check.Amount(request.Amount, "Montant", Check.MaxGold);
-            if (amount == 0) throw RegistreException.Invalid("Une note sans montant ne réclame rien.");
+            if (amount == 0) throw RegistreException.Invalid("Indiquez un montant.");
             if (!await db.Members.AnyAsync(m => m.Id == request.MemberId && m.LeftAt == null))
                 throw RegistreException.Invalid("Ce membre ne figure pas au registre.");
 
@@ -83,7 +83,7 @@ public static class ExpenseEndpoints
         {
             var actor = await current.RequireAsync(Permissions.SalariesPay);
             var amount = Check.Amount(request.Amount, "Salaire", Check.MaxGold);
-            if (amount == 0) throw RegistreException.Invalid("Rien à verser.");
+            if (amount == 0) throw RegistreException.Invalid("Rien à payer.");
 
             return await ledger.WriteAsync(async () =>
             {

@@ -104,10 +104,10 @@ public static class InventoryEndpoints
             {
                 var item = await db.Items.FindAsync(id) ?? throw RegistreException.NotFound();
                 if (!item.Archived && item.Quantity > 0)
-                    throw RegistreException.Conflict("Videz les réserves avant de rayer cette marchandise.");
+                    throw RegistreException.Conflict("Videz le stock avant de supprimer cette marchandise.");
                 item.Archived = !item.Archived;
                 await NoteAsync(ledger, actor, item,
-                    item.Archived ? "Marchandise rayée" : "Marchandise rétablie");
+                    item.Archived ? "Marchandise supprimée" : "Marchandise restaurée");
                 return new { item.Id };
             });
         });
@@ -165,7 +165,7 @@ public static class InventoryEndpoints
             await current.RequireAdminAsync();
             var quantity = request.ItemId is null ? 0 : request.Quantity;
             if (quantity is < -Check.MaxQuantity or > Check.MaxQuantity)
-                throw RegistreException.Invalid("Quantité : nombre hors de mesure.");
+                throw RegistreException.Invalid("Quantité : nombre trop grand ou invalide.");
             var gold = Math.Sign(request.Gold) * Check.Amount(Math.Abs(request.Gold), "Septims", Check.MaxGold);
             if (quantity == 0 && gold == 0) throw RegistreException.Invalid("Rien à échanger.");
 
@@ -202,11 +202,11 @@ public static class InventoryEndpoints
         {
             var actor = await current.RequireAsync(Permissions.MovementsRecord);
             if (request.Kind is not (MovementKind.Deposit or MovementKind.Withdrawal))
-                throw RegistreException.Invalid("Seuls un apport ou un retrait s'inscrivent ici.");
+                throw RegistreException.Invalid("Seuls un apport ou un retrait s'enregistrent ici.");
 
             var gold = Check.Amount(request.Gold, "Septims", Check.MaxGold);
             var quantity = request.ItemId is null ? 0 : Check.Quantity(request.Quantity);
-            if (quantity == 0 && gold == 0) throw RegistreException.Invalid("Rien à inscrire.");
+            if (quantity == 0 && gold == 0) throw RegistreException.Invalid("Rien à enregistrer.");
             var sign = request.Kind == MovementKind.Deposit ? 1 : -1;
 
             return await ledger.WriteAsync(async () =>
@@ -238,7 +238,7 @@ public static class InventoryEndpoints
             if (reason.Length == 0) throw RegistreException.Invalid("Toute correction doit être justifiée.");
             var quantity = request.ItemId is null ? 0 : request.Quantity;
             if (quantity is < -Check.MaxQuantity or > Check.MaxQuantity)
-                throw RegistreException.Invalid("Quantité : nombre hors de mesure.");
+                throw RegistreException.Invalid("Quantité : nombre trop grand ou invalide.");
             var gold = Math.Sign(request.Gold) * Check.Amount(Math.Abs(request.Gold), "Septims", Check.MaxGold);
             if (quantity == 0 && gold == 0) throw RegistreException.Invalid("Rien à corriger.");
 

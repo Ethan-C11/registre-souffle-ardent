@@ -27,7 +27,7 @@ export function RecurringOrdersPage() {
 
   return (
     <>
-      <PageHeader title="Commandes récurrentes" motto="Les tickets qui reviennent avec les lunes.">
+      <PageHeader title="Commandes récurrentes" motto="Les tickets qui reviennent régulièrement.">
         {canManage && <Button onClick={() => setOpen({})}>Nouvelle commande</Button>}
       </PageHeader>
 
@@ -77,8 +77,8 @@ export function RecurringOrdersPage() {
                       <span className="flex flex-wrap justify-end gap-3">
                         {order.active && (
                           <ConfirmButton
-                            label={order.isOffBook ? 'Exécuter hors registre' : 'Dresser le ticket'}
-                            confirm={order.isOffBook ? 'Exécuter maintenant ?' : 'Dresser maintenant ?'}
+                            label={order.isOffBook ? 'Exécuter hors registre' : 'Créer le ticket'}
+                            confirm={order.isOffBook ? 'Exécuter maintenant ?' : 'Créer maintenant ?'}
                             disabled={generate.isPending}
                             onConfirm={() => generate.mutate(order.id)}
                           />
@@ -87,8 +87,8 @@ export function RecurringOrdersPage() {
                           Modifier
                         </Button>
                         <ConfirmButton
-                          label="Rompre"
-                          confirm="Rompre la commande ?"
+                          label="Supprimer"
+                          confirm="Supprimer la commande ?"
                           onConfirm={() => remove.mutate(order.id)}
                         />
                       </span>

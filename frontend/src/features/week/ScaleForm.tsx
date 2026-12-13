@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { ActionError } from '@/components/ActionError'
 import { Button } from '@/components/ui/Button'
-import { Field, Input, MoneyInput } from '@/components/ui/fields'
-import type { useSaveScale, Scale } from './api'
+import { Checkbox, Field, Input, MoneyInput } from '@/components/ui/fields'
+import { REVENUE_FLOWS, SPENDING_FLOWS, type Scale, type TaxFlow, type useSaveScale } from './api'
 
 let nextKey = 0
 
@@ -13,10 +13,11 @@ export function ScaleForm({ scale, save }: ScaleFormProps) {
   const [brackets, setBrackets] = useState(() =>
     scale.brackets.map((b) => ({ key: nextKey++, from: String(b.from), rate: String(b.rate) })),
   )
-  const [sectors, setSectors] = useState(() =>
-    scale.sectors.map((s) => ({ key: nextKey++, id: s.id, name: s.name, fee: String(s.fee) })),
-  )
+  const [taxOnProfit, setTaxOnProfit] = useState(scale.taxOnProfit)
+  const [taxBase, setTaxBase] = useState(scale.taxBase)
+  const [rent, setRent] = useState(String(scale.rent))
   const [citizenshipPrice, setCitizenshipPrice] = useState(String(scale.citizenshipPrice))
+  const [citizens, setCitizens] = useState(String(scale.citizens))
   const [dirty, setDirty] = useState(false)
 
   function editBrackets(next: typeof brackets) {
@@ -24,31 +25,44 @@ export function ScaleForm({ scale, save }: ScaleFormProps) {
     setBrackets(next)
   }
 
-  function editSectors(next: typeof sectors) {
-    setDirty(true)
-    setSectors(next)
+  function flows(options: [TaxFlow, string][], disabled: boolean) {
+    return options.map(([flow, label]) => (
+      <Checkbox
+        key={flow}
+        label={label}
+        disabled={disabled}
+        checked={!disabled && taxBase.includes(flow)}
+        onChange={(e) => {
+          setDirty(true)
+          setTaxBase(e.target.checked ? [...taxBase, flow] : taxBase.filter((f) => f !== flow))
+        }}
+      />
+    ))
   }
 
   return (
     <form
       className="flex flex-col gap-8"
+      onChange={() => setDirty(true)}
       onSubmit={(event) => {
         event.preventDefault()
         save.mutate(
           {
             brackets: brackets.map((b) => ({ from: Number(b.from), rate: Number(b.rate) })),
-            sectors: sectors.map((s) => ({ id: s.id, name: s.name, fee: Number(s.fee) })),
-            sectorId: scale.sectorId,
+            rent: Number(rent),
             citizenshipPrice: Number(citizenshipPrice),
+            citizens: Number(citizens),
+            taxOnProfit,
+            taxBase,
           },
           { onSuccess: () => setDirty(false) },
         )
       }}
     >
       <section>
-        <h2 className="mb-1 text-xl">Les tranches de la Taille</h2>
+        <h2 className="mb-1 text-xl">La taxe</h2>
         <p className="mb-3 text-sm text-ink-faded italic">
-          Chaque tranche part d'un bénéfice et court jusqu'à la suivante. La première commence à 0.
+          Un pourcentage par tranche : chacune part d'une somme et court jusqu'à la suivante. La première commence à 0.
         </p>
         <div className="flex flex-col gap-2">
           {brackets.map((bracket) => (
@@ -76,7 +90,7 @@ export function ScaleForm({ scale, save }: ScaleFormProps) {
                 />
               </Field>
               <Button variant="link" size="sm" onClick={() => editBrackets(brackets.filter((b) => b.key !== bracket.key))}>
-                Biffer
+                Supprimer
               </Button>
             </div>
           ))}
@@ -92,69 +106,48 @@ export function ScaleForm({ scale, save }: ScaleFormProps) {
       </section>
 
       <section>
-        <h2 className="mb-1 text-xl">Les secteurs d'activité</h2>
-        <p className="mb-3 text-sm text-ink-faded italic">L'Agrément est le loyer habituel : il vaut pour les semaines où aucun loyer n'est noté.</p>
-        <div className="flex flex-col gap-2">
-          {sectors.map((sector) => (
-            <div key={sector.key} className="flex flex-wrap items-end gap-3">
-              <Field label="Secteur" className="min-w-60 flex-1">
-                <Input
-                  required
-                  maxLength={120}
-                  value={sector.name}
-                  onChange={(e) =>
-                    editSectors(sectors.map((s) => (s.key === sector.key ? { ...s, name: e.target.value } : s)))
-                  }
-                />
-              </Field>
-              <Field label="Agrément (septims)" className="w-40">
-                <MoneyInput
-                  required
-                  value={sector.fee}
-                  onChange={(e) =>
-                    editSectors(sectors.map((s) => (s.key === sector.key ? { ...s, fee: e.target.value } : s)))
-                  }
-                />
-              </Field>
-              <Button variant="link" size="sm" onClick={() => editSectors(sectors.filter((s) => s.key !== sector.key))}>
-                Biffer
-              </Button>
-            </div>
-          ))}
+        <h2 className="mb-3 text-xl">Sur quoi la taxe est prise</h2>
+        <Checkbox
+          label="Sur le bénéfice (les dépenses cochées sont déduites). Décoché : sur le chiffre d'affaires."
+          checked={taxOnProfit}
+          onChange={(e) => setTaxOnProfit(e.target.checked)}
+        />
+        <div className="mt-3 grid gap-6 sm:grid-cols-2">
+          <fieldset className="flex flex-col gap-1">
+            <legend className="mb-1 text-lg">Recettes comptées</legend>
+            {flows(REVENUE_FLOWS, false)}
+          </fieldset>
+          <fieldset className="flex flex-col gap-1">
+            <legend className="mb-1 text-lg">Dépenses déduites</legend>
+            {flows(SPENDING_FLOWS, !taxOnProfit)}
+          </fieldset>
         </div>
-        <Button
-          variant="quill"
-          size="sm"
-          className="mt-3"
-          onClick={() => editSectors([...sectors, { key: nextKey++, id: null, name: '', fee: '' }])}
-        >
-          Ajouter un secteur
-        </Button>
       </section>
 
       <section>
-        <h2 className="mb-1 text-xl">La citoyenneté</h2>
+        <h2 className="mb-1 text-xl">Loyer et citoyenneté</h2>
         <p className="mb-3 text-sm text-ink-faded italic">
-          Le nombre à payer se note chaque semaine, sur la page La Semaine.
+          Les montants habituels. Une semaine peut en noter d'autres, sur la page La Semaine.
         </p>
-        <Field label="Prix d'une citoyenneté (septims)" className="w-56">
-          <MoneyInput
-            required
-            value={citizenshipPrice}
-            onChange={(e) => {
-              setDirty(true)
-              setCitizenshipPrice(e.target.value)
-            }}
-          />
-        </Field>
+        <div className="flex flex-wrap gap-4">
+          <Field label="Loyer (septims)" className="w-44">
+            <MoneyInput required value={rent} onChange={(e) => setRent(e.target.value)} />
+          </Field>
+          <Field label="Prix d'une citoyenneté (septims)" className="w-60">
+            <MoneyInput required value={citizenshipPrice} onChange={(e) => setCitizenshipPrice(e.target.value)} />
+          </Field>
+          <Field label="Citoyennetés à payer" className="w-44">
+            <Input type="number" min={0} step={1} required value={citizens} onChange={(e) => setCitizens(e.target.value)} />
+          </Field>
+        </div>
       </section>
 
       <div>
         <ActionError errors={[save.error]} />
         <Button type="submit" disabled={save.isPending}>
-          Sceller le barème
+          Enregistrer le barème
         </Button>
-        {save.isSuccess && !dirty && <span className="ml-3 text-moss">Barème inscrit.</span>}
+        {save.isSuccess && !dirty && <span className="ml-3 text-moss">Barème enregistré.</span>}
       </div>
     </form>
   )

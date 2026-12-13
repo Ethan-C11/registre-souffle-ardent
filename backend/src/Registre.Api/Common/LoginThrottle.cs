@@ -18,7 +18,7 @@ public class LoginThrottle(IMemoryCache cache)
     {
         if (Increment($"login:{name}:{place}") > PerPlace || Increment($"login:{name}") > PerName)
             throw new RegistreException(StatusCodes.Status429TooManyRequests,
-                "Trop d'essais : les gardes vous prient de patienter quelques instants.");
+                "Trop d'essais : patientez quelques instants.");
     }
 
     public void Succeeded(string name, string? place)

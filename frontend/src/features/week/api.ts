@@ -15,26 +15,26 @@ export type Totals = {
 export type Slice = { from: number; to: number | null; rate: number; taxable: number; tax: number }
 
 export type Forecast = {
-  profit: number
+  onProfit: boolean
+  /** The sum the rates apply to. */
+  base: number
   slices: Slice[]
-  taille: number
-  sectorId: number | null
-  fee: number
-  total: number
-  /** Set when a rent was written for this week, instead of the sector's usual licence. */
-  rent: number | null
+  tax: number
+  rent: number
+  /** Set when a rent was written for this week, instead of the scale's. */
+  notedRent: number | null
   citizens: number
   citizenshipPrice: number
   citizenship: number
+  total: number
 }
 
 export type TaxRecord = {
   id: number
   weekStart: string
-  profit: number
-  taille: number
-  fee: number
-  sectorName: string
+  base: number
+  tax: number
+  rent: number
   amount: number
   paidAt: string
   citizenship: number
@@ -49,19 +49,34 @@ export type Week = {
 }
 
 export type Bracket = { from: number; rate: number }
-export type Sector = { id: number | null; name: string; fee: number }
-export type Scale = { brackets: Bracket[]; sectors: Sector[]; sectorId: number | null; citizenshipPrice: number }
 
-export function useWeek(start: string, sectorId: string) {
+export type TaxFlow = 'sales' | 'servicesRendered' | 'purchases' | 'expenses' | 'salaries' | 'servicesPaid'
+
+export const REVENUE_FLOWS: [TaxFlow, string][] = [
+  ['sales', 'Ventes'],
+  ['servicesRendered', 'Prestations rendues'],
+]
+export const SPENDING_FLOWS: [TaxFlow, string][] = [
+  ['purchases', 'Achats'],
+  ['expenses', 'Notes de frais'],
+  ['salaries', 'Salaires'],
+  ['servicesPaid', 'Prestations payées'],
+]
+
+export type Scale = {
+  brackets: Bracket[]
+  rent: number
+  citizenshipPrice: number
+  citizens: number
+  /** On profit, what was paid out is taken off; otherwise the tax is on turnover. */
+  taxOnProfit: boolean
+  taxBase: TaxFlow[]
+}
+
+export function useWeek(start: string) {
   return useQuery({
-    queryKey: ['week', start, sectorId],
-    queryFn: ({ signal }) => {
-      const params = new URLSearchParams({ start })
-      if (sectorId) params.set('sectorId', sectorId)
-      return http.get<Week>(`/week?${params}`, signal)
-    },
-    // Keeps the page in place while another trade is being weighed.
-    placeholderData: (previous, query) => (query?.queryKey[1] === start ? previous : undefined),
+    queryKey: ['week', start],
+    queryFn: ({ signal }) => http.get<Week>(`/week?${new URLSearchParams({ start })}`, signal),
   })
 }
 
@@ -84,7 +99,7 @@ export function useSaveCharges() {
 }
 
 export function usePayTax() {
-  return useRegisterMutation((input: { weekStart: string; sectorId: number | null; amount: number }) =>
+  return useRegisterMutation((input: { weekStart: string; amount: number }) =>
     http.post('/taxes', input),
   )
 }

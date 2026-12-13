@@ -123,7 +123,7 @@ export function CoffersPage() {
                   </Field>
                 )}
                 {shown.length === 0 ? (
-                  <p className="text-ink-faded italic">Aucune marchandise sous cette rubrique.</p>
+                  <p className="text-ink-faded italic">Aucune marchandise dans cette liste.</p>
                 ) : (
                   <Table>
                     <thead>
@@ -172,8 +172,8 @@ export function CoffersPage() {
                                   Modifier
                                 </Button>
                                 <ConfirmButton
-                                  label={item.archived ? 'Rétablir' : 'Rayer'}
-                                  confirm={item.archived ? 'Rétablir ?' : 'Rayer pour de bon ?'}
+                                  label={item.archived ? 'Restaurer' : 'Supprimer'}
+                                  confirm={item.archived ? 'Restaurer ?' : 'Supprimer ?'}
                                   onConfirm={() => archive.mutate(item.id)}
                                 />
                               </span>
@@ -187,7 +187,7 @@ export function CoffersPage() {
                 {all.some((item) => item.archived) && (
                   <div className="mt-3">
                     <Checkbox
-                      label="Montrer les lignes rayées"
+                      label="Afficher les marchandises supprimées"
                       checked={showArchived}
                       onChange={(e) => setShowArchived(e.target.checked)}
                     />

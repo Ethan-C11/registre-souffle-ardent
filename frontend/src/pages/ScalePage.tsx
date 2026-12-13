@@ -14,16 +14,13 @@ export function ScalePage() {
 
   return (
     <>
-      <PageHeader title="Le Barème" motto="Ce que la semaine doit à la châtellerie.">
+      <PageHeader title="Le Barème" motto="La taxe, le loyer et la citoyenneté de chaque semaine.">
         <Link to="/semaine" className="text-wax underline">
           Retour à la semaine
         </Link>
       </PageHeader>
 
-      {/* New sectors get their number from the register: the form restarts from what it was given. */}
-      <QueryView query={scale}>
-        {(data) => <ScaleForm key={data.sectors.map((s) => s.id).join()} scale={data} save={save} />}
-      </QueryView>
+      <QueryView query={scale}>{(data) => <ScaleForm scale={data} save={save} />}</QueryView>
     </>
   )
 }

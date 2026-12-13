@@ -66,7 +66,7 @@ export function ChroniclePage() {
         </Field>
       </div>
 
-      <QueryView query={movements} empty="Rien n'a encore été consigné sous cette rubrique.">
+      <QueryView query={movements} empty="Rien n'a encore été enregistré ici.">
         {(all) => <MovementTable movements={all} />}
       </QueryView>
     </>

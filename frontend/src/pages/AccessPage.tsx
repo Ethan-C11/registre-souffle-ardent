@@ -11,7 +11,7 @@ export function AccessPage() {
 
   return (
     <>
-      <PageHeader title="Mon mot de passe" motto="Changez-le si des oreilles indiscrètes l'ont entendu." />
+      <PageHeader title="Mon mot de passe" motto="Changez-le si quelqu'un d'autre le connaît." />
       <form
         className="flex max-w-sm flex-col gap-4"
         onSubmit={(event) => {
@@ -51,9 +51,9 @@ export function AccessPage() {
             {change.error.message}
           </p>
         )}
-        {change.isSuccess && <p role="status">Le nouveau mot de passe est scellé.</p>}
+        {change.isSuccess && <p role="status">Le mot de passe a été changé.</p>}
         <Button type="submit" disabled={change.isPending}>
-          Sceller
+          Enregistrer
         </Button>
       </form>
     </>

@@ -15,7 +15,6 @@ public class RegistreDbContext(DbContextOptions<RegistreDbContext> options) : Db
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<ExpenseNote> ExpenseNotes => Set<ExpenseNote>();
     public DbSet<TaxBracket> TaxBrackets => Set<TaxBracket>();
-    public DbSet<TaxSector> TaxSectors => Set<TaxSector>();
     public DbSet<TaxRecord> TaxRecords => Set<TaxRecord>();
     public DbSet<WeekCharge> WeekCharges => Set<WeekCharge>();
     public DbSet<ClanSettings> Settings => Set<ClanSettings>();
@@ -54,7 +53,6 @@ public class RegistreDbContext(DbContextOptions<RegistreDbContext> options) : Db
         model.Entity<Client>().HasIndex(c => c.Name).IsUnique();
         model.Entity<Supplier>().HasIndex(c => c.Name).IsUnique();
         model.Entity<TaxBracket>().HasIndex(b => b.From).IsUnique();
-        model.Entity<TaxSector>().HasIndex(s => s.Name).IsUnique();
 
         model.Entity<Order>().HasMany(o => o.Lines).WithOne().IsRequired().OnDelete(DeleteBehavior.Cascade);
         model.Entity<RecurringOrder>().HasMany(o => o.Lines).WithOne().IsRequired().OnDelete(DeleteBehavior.Cascade);

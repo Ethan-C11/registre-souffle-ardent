@@ -67,7 +67,7 @@ public class Ledger(RegistreDbContext db)
     {
         var item = await db.Items.FindAsync(itemId) ?? throw RegistreException.NotFound("Marchandise inconnue.");
         if (item.Archived && change > 0)
-            throw RegistreException.Conflict($"« {item.Name} » est rayée du registre : rétablissez-la d'abord.");
+            throw RegistreException.Conflict($"« {item.Name} » est supprimée : restaurez-la d'abord.");
         var quantity = (long)item.Quantity + change;
         if (quantity < 0) throw RegistreException.Conflict($"Les réserves de « {item.Name} » ne suffisent pas.");
         if (quantity > Check.MaxQuantity) throw RegistreException.Invalid("Les réserves ne peuvent en contenir autant.");

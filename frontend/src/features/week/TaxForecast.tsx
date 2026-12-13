@@ -2,46 +2,31 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { ActionError } from '@/components/ActionError'
 import { Button } from '@/components/ui/Button'
-import { Field, MoneyInput, Select } from '@/components/ui/fields'
+import { Field, MoneyInput } from '@/components/ui/fields'
 import { Table } from '@/components/ui/Table'
 import { useCan } from '@/features/auth/api'
 import { amount, septims } from '@/lib/format'
 import { formatLong } from '@/lib/tamriel-date'
-import { usePayTax, useScale, type Forecast, type Week } from './api'
+import { usePayTax, type Forecast, type Week } from './api'
 import { ChargesForm } from './ChargesForm'
 
-type TaxForecastProps = {
-  week: Week
-  forecast: Forecast
-  onChooseSector: (sectorId: string) => void
-}
+type TaxForecastProps = { week: Week; forecast: Forecast }
 
-export function TaxForecast({ week, forecast, onChooseSector }: TaxForecastProps) {
-  const scale = useScale()
+export function TaxForecast({ week, forecast }: TaxForecastProps) {
   const canPay = useCan('taxes.manage')
 
   return (
     <section className="border border-rule p-4">
       <h2 className="mb-3 text-xl">Prévision de taxe</h2>
 
-      <Field label="Secteur d'activité (Agrément)" className="mb-3">
-        <Select value={forecast.sectorId ?? ''} onChange={(e) => onChooseSector(e.target.value)}>
-          {forecast.sectorId === null && <option value="">Aucun secteur choisi</option>}
-          {scale.data?.sectors.map((sector) => (
-            <option key={sector.id} value={sector.id ?? ''}>
-              {sector.name} : {amount(sector.fee)}
-            </option>
-          ))}
-        </Select>
-      </Field>
-
       <p className="mb-2">
-        Bénéfice imposable de la semaine : <strong>{amount(forecast.profit)}</strong>
-        {week.totals.result < 0 && ` (perte de ${amount(-week.totals.result)} : pas de Taille)`}
+        {forecast.onProfit ? 'Bénéfice imposable' : "Chiffre d'affaires imposable"} de la semaine :{' '}
+        <strong>{amount(forecast.base)}</strong>
+        {forecast.onProfit && week.totals.result < 0 && ` (perte de ${amount(-week.totals.result)})`}
       </p>
 
       {forecast.slices.length === 0 ? (
-        <p className="mb-3 italic">Aucun barème n'est encore défini : la Taille est nulle.</p>
+        <p className="mb-3 italic">Aucune tranche n'est encore définie : la taxe est nulle.</p>
       ) : (
         <Table className="mb-3">
           <thead>
@@ -49,7 +34,7 @@ export function TaxForecast({ week, forecast, onChooseSector }: TaxForecastProps
               <th>Tranche</th>
               <th>Taux</th>
               <th>Part imposable</th>
-              <th>Impôt</th>
+              <th>Taxe</th>
             </tr>
           </thead>
           <tbody>
@@ -70,24 +55,24 @@ export function TaxForecast({ week, forecast, onChooseSector }: TaxForecastProps
       {canPay && (
         <p className="mb-3">
           <Link to="/bareme" className="text-sm text-wax underline">
-            Définir les tranches et les secteurs
+            Régler le barème
           </Link>
         </p>
       )}
 
       {canPay && !week.payment && (
         <ChargesForm
-          key={`${week.weekStart}-${forecast.rent}-${forecast.citizens}`}
+          key={`${week.weekStart}-${forecast.notedRent}-${forecast.citizens}`}
           weekStart={week.weekStart}
           forecast={forecast}
         />
       )}
 
       <dl className="grid grid-cols-[1fr_auto] gap-x-6">
-        <dt>Taille (impôt progressif)</dt>
-        <dd className="text-right">{amount(forecast.taille)}</dd>
-        <dt>Loyer (patente de la semaine)</dt>
-        <dd className="text-right">{amount(forecast.fee)}</dd>
+        <dt>Taxe</dt>
+        <dd className="text-right">{amount(forecast.tax)}</dd>
+        <dt>Loyer</dt>
+        <dd className="text-right">{amount(forecast.rent)}</dd>
         <dt>
           Citoyenneté ({forecast.citizens} × {amount(forecast.citizenshipPrice)})
         </dt>
@@ -102,7 +87,7 @@ export function TaxForecast({ week, forecast, onChooseSector }: TaxForecastProps
 
       {week.payment ? (
         <p className="border-t border-rule pt-2">
-          Taxe acquittée le {formatLong(week.payment.paidAt)} : <strong>{septims(week.payment.amount)}</strong>.
+          Taxe payée le {formatLong(week.payment.paidAt)} : <strong>{septims(week.payment.amount)}</strong>.
         </p>
       ) : (
         canPay && <PaymentForm key={`${week.weekStart}-${forecast.total}`} week={week} forecast={forecast} />
@@ -120,18 +105,18 @@ function PaymentForm({ week, forecast }: { week: Week; forecast: Forecast }) {
       className="border-t border-rule pt-3"
       onSubmit={(event) => {
         event.preventDefault()
-        pay.mutate({ weekStart: week.weekStart, sectorId: forecast.sectorId, amount: Number(paid) })
+        pay.mutate({ weekStart: week.weekStart, amount: Number(paid) })
       }}
     >
       <Field label="Montant payé">
         <MoneyInput required value={paid} onChange={(e) => setPaid(e.target.value)} />
       </Field>
       <p className="mt-1 mb-3 text-sm text-ink-faded italic">
-        Prévision : Loyer + Citoyenneté + Taille. Corrigez si la somme réclamée diffère.
+        Prévision : taxe + loyer + citoyenneté. Corrigez si la somme réclamée diffère.
       </p>
       <ActionError errors={[pay.error]} />
       <Button type="submit" disabled={pay.isPending}>
-        Inscrire le paiement de la taxe
+        Enregistrer le paiement de la taxe
       </Button>
     </form>
   )

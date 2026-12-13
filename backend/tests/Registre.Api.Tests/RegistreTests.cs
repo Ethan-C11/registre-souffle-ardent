@@ -153,7 +153,7 @@ public class RegistreTests : IAsyncLifetime
                 "Marchandise créée : achat 1, vente 2, participation 2",
                 "Nom : Ambre → Ambre brut ; Prix de vente : 2 → 2,5",
                 "Catégorie : Sans catégorie → Gemmes",
-                "Marchandise rayée",
+                "Marchandise supprimée",
             ],
             notes);
     }

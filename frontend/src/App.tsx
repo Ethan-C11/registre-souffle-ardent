@@ -19,6 +19,7 @@ import { RecurringOrdersPage } from '@/pages/RecurringOrdersPage'
 import { ReportPage } from '@/pages/ReportPage'
 import { ScalePage } from '@/pages/ScalePage'
 import { SuppliersPage } from '@/pages/SuppliersPage'
+import { WaitingPage } from '@/pages/WaitingPage'
 import { WeekPage } from '@/pages/WeekPage'
 
 export function App() {
@@ -31,9 +32,9 @@ export function App() {
     return (
       <main className="parchment mx-auto mt-16 max-w-md p-8 text-center">
         <p role="alert" className="mb-4">
-          Le registre reste clos : le scribe ne répond pas.
+          Impossible de joindre le serveur.
         </p>
-        <Button onClick={() => void status.refetch()}>Frapper à nouveau</Button>
+        <Button onClick={() => void status.refetch()}>Réessayer</Button>
       </main>
     )
   }
@@ -58,7 +59,7 @@ export function App() {
     feuillets: <ReportPage />,
   }
   const [first] = member.tabs
-  const home = first ? tabPath(first) : '/acces'
+  const home = first ? tabPath(first) : '/'
 
   return (
     <Routes>
@@ -67,6 +68,7 @@ export function App() {
           <Route key={tab} path={tabPath(tab)} element={pages[tab]} />
         ))}
         {member.tabs.includes('semaine') && <Route path="bareme" element={<ScalePage />} />}
+        {!first && <Route index element={<WaitingPage />} />}
         <Route path="acces" element={<AccessPage />} />
         <Route path="*" element={<Navigate to={home} replace />} />
       </Route>

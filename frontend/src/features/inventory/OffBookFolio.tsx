@@ -30,7 +30,7 @@ export function OffBookFolio({ onClose }: { onClose: () => void }) {
       }
     >
       <p className="text-sm italic sm:col-span-2">
-        Seuls les stocks et les coffres changent : rien n'est inscrit, ni ligne, ni auteur, ni date.
+        Seuls les stocks et les coffres changent : rien n'est noté, ni ligne, ni auteur, ni date.
       </p>
       <Field label="Sens">
         <Select value={direction} onChange={(e) => setDirection(Number(e.target.value))}>

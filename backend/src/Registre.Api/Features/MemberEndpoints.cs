@@ -13,7 +13,7 @@ public record MemberRequest(string Name, string? Race, string? Notes, int RankId
 public record MemberDto(
     int Id, string Name, string Race, string Notes, int RankId, string Rank, string? Login,
     DateTimeOffset JoinedAt, DateTimeOffset? LeftAt, decimal Contribution,
-    int Tickets, decimal WeekSales, decimal Sales, decimal Purchases, DateOnly? LastTicket);
+    int Tickets, decimal WeekSales, decimal Sales, decimal Purchases, DateOnly? LastTicket, bool Waiting);
 
 public record ParticipationDto(int Id, string Name, string Rank, decimal Contribution);
 
@@ -27,7 +27,9 @@ public static class MemberEndpoints
             await current.RequireTabAsync(Tabs.Participations);
             var totals = await ContributionsAsync(db);
             var active = await db.Members.Include(m => m.Rank).Where(m => m.LeftAt == null).ToListAsync();
+            // Those still waiting at the door have no share to show.
             return active
+                .Where(m => !m.Rank.IsDefault || totals.ContainsKey(m.Id))
                 .Select(m => new ParticipationDto(m.Id, m.Name, m.Rank.Name, totals.GetValueOrDefault(m.Id)))
                 .OrderByDescending(p => p.Contribution).ThenBy(p => p.Name);
         });
@@ -58,7 +60,7 @@ public static class MemberEndpoints
                     Sum(done.Where(o => o.Type.BringsCoin() && o.Date >= monday)),
                     Sum(done.Where(o => o.Type.BringsCoin())),
                     Sum(done.Where(o => !o.Type.BringsCoin())),
-                    own.Count == 0 ? null : own.Max(o => o.Date));
+                    own.Count == 0 ? null : own.Max(o => o.Date), m.Rank.IsDefault);
             });
         });
 
@@ -93,7 +95,7 @@ public static class MemberEndpoints
             return await ledger.WriteAsync(async () =>
             {
                 var member = await LoadAsync(db, actor, id);
-                if (member.Id == actor.Id) throw RegistreException.Invalid("Nul ne peut rayer son propre nom.");
+                if (member.Id == actor.Id) throw RegistreException.Invalid("Vous ne pouvez pas vous retirer vous-même du clan.");
                 if (member.Rank.IsFounder) await GuardLastFounderAsync(db, member.Id);
 
                 member.LeftAt = DateTimeOffset.UtcNow;
@@ -131,7 +133,7 @@ public static class MemberEndpoints
             var actor = await current.RequireAsync(Permissions.RanksManage);
             var rank = new Rank
             {
-                Name = Check.Name(request.Name, "Nom du rang"),
+                Name = Check.Name(request.Name, "Nom du rôle"),
                 Permissions = Grant(actor, request.Permissions),
                 Tabs = Show(actor, request.Tabs),
             };
@@ -145,8 +147,9 @@ public static class MemberEndpoints
             var actor = await current.RequireAsync(Permissions.RanksManage);
             var rank = await db.Ranks.FindAsync(id) ?? throw RegistreException.NotFound();
             GuardAuthority(actor, rank);
-            rank.Name = Check.Name(request.Name, "Nom du rang");
-            if (!rank.IsFounder)
+            rank.Name = Check.Name(request.Name, "Nom du rôle");
+            // The waiting rank is open to anyone who signs up: it can never be granted anything.
+            if (!rank.IsFounder && !rank.IsDefault)
             {
                 rank.Permissions = Grant(actor, request.Permissions);
                 if (request.Tabs is not null) rank.Tabs = Show(actor, request.Tabs);
@@ -160,9 +163,10 @@ public static class MemberEndpoints
             var actor = await current.RequireAsync(Permissions.RanksManage);
             var rank = await db.Ranks.FindAsync(id) ?? throw RegistreException.NotFound();
             GuardAuthority(actor, rank);
-            if (rank.IsFounder) throw RegistreException.Invalid("Le rang des fondateurs ne peut être aboli.");
+            if (rank.IsFounder) throw RegistreException.Invalid("Le rôle des fondateurs ne peut pas être supprimé.");
+            if (rank.IsDefault) throw RegistreException.Invalid("Le rôle des nouveaux comptes ne peut pas être supprimé.");
             if (await db.Members.AnyAsync(m => m.RankId == id))
-                throw RegistreException.Conflict("Des noms du registre portent encore ce rang.");
+                throw RegistreException.Conflict("Des membres ont encore ce rôle.");
             db.Ranks.Remove(rank);
             await db.SaveChangesAsync();
             return Results.NoContent();
@@ -181,15 +185,15 @@ public static class MemberEndpoints
     {
         if (actor.Rank.IsFounder) return;
         if (rank.IsFounder || rank.Permissions.Except(actor.Rank.Permissions).Any())
-            throw RegistreException.Forbidden("Ce rang dépasse votre autorité.");
+            throw RegistreException.Forbidden("Ce rôle dépasse votre autorité.");
     }
 
     private static List<string> Grant(Member actor, List<string>? requested)
     {
         var permissions = (requested ?? []).Distinct().ToList();
-        if (permissions.Except(Permissions.All).Any()) throw RegistreException.Invalid("Privilège inconnu.");
+        if (permissions.Except(Permissions.All).Any()) throw RegistreException.Invalid("Droit inconnu.");
         if (permissions.Except(actor.Rank.Permissions).Any())
-            throw RegistreException.Forbidden("Vous ne pouvez accorder un privilège que vous ne détenez pas.");
+            throw RegistreException.Forbidden("Vous ne pouvez donner un droit que vous n'avez pas.");
         return permissions;
     }
 
@@ -198,7 +202,7 @@ public static class MemberEndpoints
         var tabs = (requested ?? []).Distinct().ToList();
         if (tabs.Except(Tabs.All).Any()) throw RegistreException.Invalid("Onglet inconnu.");
         if (tabs.Any(tab => !actor.Rank.Shows(tab)))
-            throw RegistreException.Forbidden("Vous ne pouvez montrer un onglet qui vous est fermé.");
+            throw RegistreException.Forbidden("Vous ne pouvez pas donner un onglet auquel vous n'avez pas accès.");
         return tabs;
     }
 
@@ -219,7 +223,7 @@ public static class MemberEndpoints
 
     private static async Task ApplyAsync(RegistreDbContext db, Member actor, Member member, MemberRequest request)
     {
-        var rank = await db.Ranks.FindAsync(request.RankId) ?? throw RegistreException.Invalid("Rang inconnu.");
+        var rank = await db.Ranks.FindAsync(request.RankId) ?? throw RegistreException.Invalid("Rôle inconnu.");
         GuardAuthority(actor, rank);
         if (member.Id != 0 && member.Rank.IsFounder && !rank.IsFounder) await GuardLastFounderAsync(db, member.Id);
 
@@ -238,7 +242,7 @@ public static class MemberEndpoints
         var login = string.IsNullOrWhiteSpace(request.Login) ? null : Passwords.Login(request.Login);
         if (login is null)
         {
-            if (member.Id == actor.Id) throw RegistreException.Invalid("Vous ne pouvez abandonner votre propre accès.");
+            if (member.Id == actor.Id) throw RegistreException.Invalid("Vous ne pouvez pas supprimer votre propre accès.");
             if (member.Id != 0 && rank.IsFounder && member.Login != null) await GuardLastFounderAsync(db, member.Id);
             member.PasswordHash = null;
             member.SessionVersion++;

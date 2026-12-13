@@ -19,7 +19,7 @@ export function AdjustmentFolio({ onClose }: { onClose: () => void }) {
   return (
     <Folio
       title="Correction des réserves"
-      submitLabel="Consigner la correction"
+      submitLabel="Enregistrer la correction"
       pending={adjust.isPending}
       error={adjust.error}
       onClose={onClose}

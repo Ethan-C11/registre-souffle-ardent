@@ -25,5 +25,5 @@ export const TABS: Record<Tab, string> = {
   frais: 'Notes de frais',
   semaine: 'La Semaine',
   chroniques: 'Chroniques',
-  feuillets: 'Feuillets',
+  feuillets: 'Rapports',
 }

@@ -9,9 +9,9 @@ public class RegistreException(int status, string message) : Exception(message)
     public int Status { get; } = status;
 
     public static RegistreException Invalid(string message) => new(StatusCodes.Status400BadRequest, message);
-    public static RegistreException Forbidden(string message = "Votre rang ne vous autorise pas cet acte.") =>
+    public static RegistreException Forbidden(string message = "Votre rôle ne permet pas cette action.") =>
         new(StatusCodes.Status403Forbidden, message);
-    public static RegistreException NotFound(string message = "Aucune trace de cela dans le registre.") =>
+    public static RegistreException NotFound(string message = "Élément introuvable.") =>
         new(StatusCodes.Status404NotFound, message);
     public static RegistreException Conflict(string message) => new(StatusCodes.Status409Conflict, message);
 }
@@ -43,14 +43,14 @@ public static class Check
     public static string Name(string? value, string field)
     {
         var trimmed = value?.Trim() ?? "";
-        if (trimmed.Length is 0 or > 120) throw RegistreException.Invalid($"{field} : entre 1 et 120 lettres.");
+        if (trimmed.Length is 0 or > 120) throw RegistreException.Invalid($"{field} : entre 1 et 120 caractères.");
         return trimmed;
     }
 
     public static string Text(string? value)
     {
         var trimmed = value?.Trim() ?? "";
-        if (trimmed.Length > 2000) throw RegistreException.Invalid("Le texte est trop long pour ce feuillet.");
+        if (trimmed.Length > 2000) throw RegistreException.Invalid("Le texte est trop long.");
         return trimmed;
     }
 
@@ -64,13 +64,13 @@ public static class Check
     public static decimal Amount(decimal value, string field, decimal max)
     {
         if (value < 0 || value > max || decimal.Round(value, 2) != value)
-            throw RegistreException.Invalid($"{field} : nombre hors de mesure.");
+            throw RegistreException.Invalid($"{field} : nombre trop grand ou invalide.");
         return value;
     }
 
     public static int Quantity(int value)
     {
-        if (value is < 0 or > MaxQuantity) throw RegistreException.Invalid("Quantité : nombre hors de mesure.");
+        if (value is < 0 or > MaxQuantity) throw RegistreException.Invalid("Quantité : nombre trop grand ou invalide.");
         return value;
     }
 }

@@ -16,7 +16,7 @@ export function ContributionFolio({ member, onClose }: { member: Member; onClose
   return (
     <Folio
       title={`Apport ou retrait : ${member.name}`}
-      submitLabel="Consigner"
+      submitLabel="Enregistrer"
       pending={contribute.isPending}
       error={contribute.error}
       onClose={onClose}
@@ -34,7 +34,7 @@ export function ContributionFolio({ member, onClose }: { member: Member; onClose
         )
       }
     >
-      <Field label="Nature">
+      <Field label="Type">
         <Select value={kind} onChange={(e) => setKind(e.target.value === 'deposit' ? 'deposit' : 'withdrawal')}>
           <option value="deposit">Apport au clan</option>
           <option value="withdrawal">Retrait des réserves</option>
@@ -65,7 +65,7 @@ export function ContributionFolio({ member, onClose }: { member: Member; onClose
           onChange={(e) => setQuantity(e.target.value)}
         />
       </Field>
-      <Field label="Annotation" className="sm:col-span-2">
+      <Field label="Remarque" className="sm:col-span-2">
         <Input value={reason} onChange={(e) => setReason(e.target.value)} />
       </Field>
     </Folio>
