@@ -12,9 +12,10 @@ export type Item = {
   sellPrice: number
   contributionValue: number
   archived: boolean
+  notes: string
 }
 
-export type ItemInput = Pick<Item, 'name' | 'categoryId' | 'buyPrice' | 'sellPrice' | 'contributionValue'> & {
+export type ItemInput = Pick<Item, 'name' | 'categoryId' | 'buyPrice' | 'sellPrice' | 'contributionValue' | 'notes'> & {
   quantity: number
   /** The stock the leaf was opened with, to refuse an outdated figure. */
   seenQuantity: number

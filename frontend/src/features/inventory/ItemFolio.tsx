@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Folio } from '@/components/Folio'
-import { Field, Input, MoneyInput, Select } from '@/components/ui/fields'
+import { Field, Input, MoneyInput, Select, Textarea } from '@/components/ui/fields'
 import { useCan } from '@/features/auth/api'
 import { ContributorField } from '@/features/members/ContributorField'
 import { roman } from '@/lib/format'
@@ -17,6 +17,7 @@ export function ItemFolio({ item, categoryId, onClose }: ItemFolioProps) {
   const [seenQuantity] = useState(item?.quantity ?? 0)
   const [quantity, setQuantity] = useState(String(seenQuantity))
   const [contributorId, setContributorId] = useState('')
+  const [notes, setNotes] = useState(item?.notes ?? '')
   const bringsWares = Number(quantity) > seenQuantity
   const [buyPrice, setBuyPrice] = useState(String(item?.buyPrice ?? ''))
   const [sellPrice, setSellPrice] = useState(String(item?.sellPrice ?? ''))
@@ -41,6 +42,7 @@ export function ItemFolio({ item, categoryId, onClose }: ItemFolioProps) {
             buyPrice: Number(buyPrice),
             sellPrice: Number(sellPrice),
             contributionValue: Number(contributionValue),
+            notes,
           },
           { onSuccess: onClose },
         )
@@ -80,6 +82,9 @@ export function ItemFolio({ item, categoryId, onClose }: ItemFolioProps) {
       </Field>
       <Field label="Valeur de participation au clan">
         <MoneyInput required value={contributionValue} onChange={(e) => setContributionValue(e.target.value)} />
+      </Field>
+      <Field label="Remarques" className="sm:col-span-2">
+        <Textarea maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} />
       </Field>
     </Folio>
   )

@@ -23,6 +23,33 @@ namespace Registre.Api.Data.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Registre.Api.Data.CarriedSupply", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MemberId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ItemId");
+
+                    b.HasIndex("MemberId", "ItemId")
+                        .IsUnique();
+
+                    b.ToTable("CarriedSupplies");
+                });
+
             modelBuilder.Entity("Registre.Api.Data.Category", b =>
                 {
                     b.Property<int>("Id")
@@ -184,6 +211,10 @@ namespace Registre.Api.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("Notes")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<int>("Quantity")
                         .HasColumnType("integer");
 
@@ -208,6 +239,13 @@ namespace Registre.Api.Data.Migrations
                         .HasColumnType("integer");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("CarriedContribution")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<bool>("Erased")
+                        .HasColumnType("boolean");
 
                     b.Property<DateTimeOffset>("JoinedAt")
                         .HasColumnType("timestamp with time zone");
@@ -245,7 +283,8 @@ namespace Registre.Api.Data.Migrations
                         .IsUnique();
 
                     b.HasIndex("Name")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("NOT \"Erased\"");
 
                     b.HasIndex("RankId");
 
@@ -263,6 +302,9 @@ namespace Registre.Api.Data.Migrations
                     b.Property<decimal>("Gold")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
+
+                    b.Property<bool>("IsSecret")
+                        .HasColumnType("boolean");
 
                     b.Property<int?>("ItemId")
                         .HasColumnType("integer");
@@ -451,6 +493,60 @@ namespace Registre.Api.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("Ranks");
+                });
+
+            modelBuilder.Entity("Registre.Api.Data.Recipe", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ProductQuantity")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.HasIndex("ProductId");
+
+                    b.ToTable("Recipes");
+                });
+
+            modelBuilder.Entity("Registre.Api.Data.RecipeIngredient", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RecipeId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ItemId");
+
+                    b.HasIndex("RecipeId");
+
+                    b.ToTable("RecipeIngredient");
                 });
 
             modelBuilder.Entity("Registre.Api.Data.RecurringOrder", b =>
@@ -680,6 +776,23 @@ namespace Registre.Api.Data.Migrations
                     b.ToTable("WeekCharges");
                 });
 
+            modelBuilder.Entity("Registre.Api.Data.CarriedSupply", b =>
+                {
+                    b.HasOne("Registre.Api.Data.Item", "Item")
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Registre.Api.Data.Member", null)
+                        .WithMany()
+                        .HasForeignKey("MemberId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Item");
+                });
+
             modelBuilder.Entity("Registre.Api.Data.ExpenseNote", b =>
                 {
                     b.HasOne("Registre.Api.Data.Member", "DecidedBy")
@@ -818,6 +931,34 @@ namespace Registre.Api.Data.Migrations
                     b.Navigation("Item");
                 });
 
+            modelBuilder.Entity("Registre.Api.Data.Recipe", b =>
+                {
+                    b.HasOne("Registre.Api.Data.Item", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Product");
+                });
+
+            modelBuilder.Entity("Registre.Api.Data.RecipeIngredient", b =>
+                {
+                    b.HasOne("Registre.Api.Data.Item", "Item")
+                        .WithMany()
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Registre.Api.Data.Recipe", null)
+                        .WithMany("Ingredients")
+                        .HasForeignKey("RecipeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Item");
+                });
+
             modelBuilder.Entity("Registre.Api.Data.RecurringOrder", b =>
                 {
                     b.HasOne("Registre.Api.Data.Member", "Contributor")
@@ -863,6 +1004,11 @@ namespace Registre.Api.Data.Migrations
             modelBuilder.Entity("Registre.Api.Data.Order", b =>
                 {
                     b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("Registre.Api.Data.Recipe", b =>
+                {
+                    b.Navigation("Ingredients");
                 });
 
             modelBuilder.Entity("Registre.Api.Data.RecurringOrder", b =>

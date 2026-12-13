@@ -98,3 +98,22 @@ export function useDeleteRank() {
 export function useContribute() {
   return useRegisterMutation((input: ContributionInput) => http.post('/movements', input))
 }
+
+export type Supply = { item: string; quantity: number }
+
+export function useSupplies(memberId: number) {
+  return useQuery({
+    queryKey: ['supplies', memberId],
+    queryFn: ({ signal }) => http.get<Supply[]>(`/participations/${memberId}/supplies`, signal),
+  })
+}
+
+export function useSetParticipation() {
+  return useRegisterMutation(({ memberId, ...input }: { memberId: number; amount: number; reason: string; secret: boolean }) =>
+    http.post(`/participations/${memberId}`, input),
+  )
+}
+
+export function useEraseMember() {
+  return useRegisterMutation((id: number) => http.post(`/members/${id}/erase`))
+}

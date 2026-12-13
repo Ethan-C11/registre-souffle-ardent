@@ -16,6 +16,8 @@ public record MemberDto(
     int Tickets, decimal WeekSales, decimal Sales, decimal Purchases, DateOnly? LastTicket, bool Waiting);
 
 public record ParticipationDto(int Id, string Name, string Rank, decimal Contribution);
+public record ParticipationRequest(decimal Amount, string? Reason, bool Secret);
+public record SupplyDto(string Item, int Quantity);
 
 public static class MemberEndpoints
 {
@@ -34,6 +36,51 @@ public static class MemberEndpoints
                 .OrderByDescending(p => p.Contribution).ThenBy(p => p.Name);
         });
 
+        api.MapGet("/participations/{id:int}/supplies", async (int id, RegistreDbContext db, CurrentMember current) =>
+        {
+            await current.RequireTabAsync(Tabs.Participations);
+            var written = await db.Movements
+                .Where(m => m.MemberId == id && m.ItemId != null)
+                .GroupBy(m => m.Item!.Name)
+                .Select(g => new SupplyDto(g.Key, g.Sum(m => m.Quantity)))
+                .ToListAsync();
+            var carried = await db.CarriedSupplies.Where(c => c.MemberId == id)
+                .Select(c => new SupplyDto(c.Item.Name, c.Quantity))
+                .ToListAsync();
+            return written.Concat(carried)
+                .GroupBy(s => s.Item)
+                .Select(g => new SupplyDto(g.Key, g.Sum(s => s.Quantity)))
+                .Where(s => s.Quantity != 0)
+                .OrderBy(s => s.Item);
+        });
+
+        // A participation set by hand, written in the register or kept from it.
+        api.MapPost("/participations/{id:int}", async (
+            int id, ParticipationRequest request, RegistreDbContext db, CurrentMember current, Ledger ledger) =>
+        {
+            var actor = await current.RequireAdminAsync();
+            var amount = Math.Sign(request.Amount) * Check.Amount(Math.Abs(request.Amount), "Montant", Check.MaxGold);
+            if (amount == 0) throw RegistreException.Invalid("Rien à corriger.");
+
+            return await ledger.WriteAsync(async () =>
+            {
+                var member = await db.Members.SingleOrDefaultAsync(m => m.Id == id && m.LeftAt == null)
+                    ?? throw RegistreException.Invalid("Ce membre ne figure pas au registre.");
+                if (request.Secret) member.CarriedContribution += amount;
+                db.Movements.Add(new Movement
+                {
+                    Kind = MovementKind.Participation,
+                    OccurredAt = DateTimeOffset.UtcNow,
+                    MemberId = id,
+                    RecordedById = actor.Id,
+                    Value = amount,
+                    Reason = Check.Text(request.Reason),
+                    IsSecret = request.Secret,
+                });
+                return Results.NoContent();
+            });
+        });
+
         var members = api.MapGroup("/members");
 
         members.MapGet("/", async (RegistreDbContext db, CurrentMember current, Calendar calendar) =>
@@ -46,7 +93,7 @@ public static class MemberEndpoints
                     .ToListAsync())
                 .ToLookup(o => o.HandlerId);
             var monday = Calendar.WeekStartOf(calendar.Today);
-            var all = await db.Members.Include(m => m.Rank).OrderBy(m => m.Name).ToListAsync();
+            var all = await db.Members.Include(m => m.Rank).Where(m => !m.Erased).OrderBy(m => m.Name).ToListAsync();
 
             return all.Select(m =>
             {
@@ -103,6 +150,31 @@ public static class MemberEndpoints
                 member.PasswordHash = null;
                 member.SessionVersion++;
                 return new { member.Id };
+            });
+        });
+
+        // Struck for good: the account and the leaf go, the name stays on what was written.
+        members.MapPost("/{id:int}/erase", async (int id, RegistreDbContext db, CurrentMember current, Ledger ledger) =>
+        {
+            var actor = await current.RequireAdminAsync();
+            return await ledger.WriteAsync(async () =>
+            {
+                var member = await LoadAsync(db, actor, id);
+                if (member.Id == actor.Id) throw RegistreException.Invalid("Vous ne pouvez pas vous retirer vous-même du clan.");
+                if (member.Rank.IsFounder) await GuardLastFounderAsync(db, member.Id);
+
+                member.Erased = true;
+                // Nothing shows the rank any more, and it must not keep that rank from being removed.
+                member.Rank = await db.Ranks.SingleAsync(r => r.IsDefault);
+                member.LeftAt ??= DateTimeOffset.UtcNow;
+                member.Login = null;
+                member.PasswordHash = null;
+                member.Race = "";
+                member.Notes = "";
+                member.SessionVersion++;
+                foreach (var order in await db.RecurringOrders.Where(o => o.ContributorId == id).ToListAsync())
+                    order.ContributorId = null;
+                return Results.NoContent();
             });
         });
 
@@ -173,12 +245,19 @@ public static class MemberEndpoints
         });
     }
 
-    private static Task<Dictionary<int, decimal>> ContributionsAsync(RegistreDbContext db) =>
-        db.Movements
+    private static async Task<Dictionary<int, decimal>> ContributionsAsync(RegistreDbContext db)
+    {
+        var totals = await db.Movements
             .Where(m => m.MemberId != null)
             .GroupBy(m => m.MemberId!.Value)
             .Select(g => new { g.Key, Total = g.Sum(m => m.Value) })
             .ToDictionaryAsync(g => g.Key, g => g.Total);
+        foreach (var carried in await db.Members.Where(m => m.CarriedContribution != 0)
+                     .Select(m => new { m.Id, m.CarriedContribution })
+                     .ToListAsync())
+            totals[carried.Id] = totals.GetValueOrDefault(carried.Id) + carried.CarriedContribution;
+        return totals;
+    }
 
     /// <summary>Nobody may act on a rank holding powers they lack themselves.</summary>
     private static void GuardAuthority(Member actor, Rank rank)
@@ -208,7 +287,7 @@ public static class MemberEndpoints
 
     private static async Task<Member> LoadAsync(RegistreDbContext db, Member actor, int id)
     {
-        var member = await db.Members.Include(m => m.Rank).SingleOrDefaultAsync(m => m.Id == id)
+        var member = await db.Members.Include(m => m.Rank).SingleOrDefaultAsync(m => m.Id == id && !m.Erased)
             ?? throw RegistreException.NotFound();
         GuardAuthority(actor, member.Rank);
         return member;
@@ -229,7 +308,7 @@ public static class MemberEndpoints
 
         var name = Check.Name(request.Name, "Nom");
         var lowered = name.ToLower();
-        if (await db.Members.AnyAsync(m => m.Id != member.Id && m.Name.ToLower() == lowered))
+        if (await db.Members.AnyAsync(m => !m.Erased && m.Id != member.Id && m.Name.ToLower() == lowered))
             throw RegistreException.Conflict("Ce nom figure déjà au registre.");
 
         member.Name = name;

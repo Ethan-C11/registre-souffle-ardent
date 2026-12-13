@@ -25,6 +25,10 @@ public class Member
     public int SessionVersion { get; set; }
     public DateTimeOffset JoinedAt { get; set; }
     public DateTimeOffset? LeftAt { get; set; }
+    /// <summary>Struck for good: gone from every list, the name stays on what was written.</summary>
+    public bool Erased { get; set; }
+    /// <summary>Participation no line of the ledger accounts for any more.</summary>
+    public decimal CarriedContribution { get; set; }
 }
 
 public class Item
@@ -38,6 +42,7 @@ public class Item
     public decimal SellPrice { get; set; }
     public decimal ContributionValue { get; set; }
     public bool Archived { get; set; }
+    public string Notes { get; set; } = "";
 }
 
 /// <summary>A chapter of the stores, shown in roman numerals in the order of its number.</summary>
@@ -62,6 +67,10 @@ public enum MovementKind
     Salary,
     /// <summary>A change to the leaf of a ware: nothing moves, the annotation says what was rewritten.</summary>
     ItemChange,
+    /// <summary>A participation set by hand: neither stock nor coin moves.</summary>
+    Participation,
+    /// <summary>Ingredients used up or a product made by following a recipe.</summary>
+    Transformation,
 }
 
 /// <summary>One line of the ledger. Quantity, Gold and Value are signed from the clan's point of view.</summary>
@@ -82,6 +91,40 @@ public class Movement
     public int? OrderId { get; set; }
     public Order? Order { get; set; }
     public string Reason { get; set; } = "";
+    /// <summary>
+    /// Read by admins only, and counted nowhere: what it did is already in the off-book coin, the stock and the
+    /// carried participation.
+    /// </summary>
+    public bool IsSecret { get; set; }
+}
+
+/// <summary>What the clan knows how to make: some wares in, one ware out.</summary>
+public class Recipe
+{
+    public int Id { get; set; }
+    public required string Name { get; set; }
+    public int ProductId { get; set; }
+    public Item Product { get; set; } = null!;
+    public int ProductQuantity { get; set; }
+    public List<RecipeIngredient> Ingredients { get; set; } = [];
+}
+
+public class RecipeIngredient
+{
+    public int Id { get; set; }
+    public int ItemId { get; set; }
+    public Item Item { get; set; } = null!;
+    public int Quantity { get; set; }
+}
+
+/// <summary>Wares a member brought, whose lines were since forgotten.</summary>
+public class CarriedSupply
+{
+    public int Id { get; set; }
+    public int MemberId { get; set; }
+    public int ItemId { get; set; }
+    public Item Item { get; set; } = null!;
+    public int Quantity { get; set; }
 }
 
 public enum TradeType
@@ -267,6 +310,6 @@ public class ClanSettings
     public bool TaxOnProfit { get; set; } = true;
     public List<string> TaxBase { get; set; } = [.. Common.TaxFlows.All];
     public List<string> TabOrder { get; set; } = [];
-    /// <summary>Net coin of the unrecorded dealings: a bare sum, with no line, author or date.</summary>
+    /// <summary>Net coin no visible line accounts for: off-book dealings and forgotten lines.</summary>
     public decimal OffBookGold { get; set; }
 }

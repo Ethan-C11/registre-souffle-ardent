@@ -160,6 +160,7 @@ export function CoffersPage() {
                             {chosen === '' && categoryName(item.categoryId) && (
                               <p className="text-sm text-ink-faded italic">{categoryName(item.categoryId)}</p>
                             )}
+                            {item.notes && <p className="text-sm whitespace-pre-line text-ink-faded">{item.notes}</p>}
                           </td>
                           <td>{item.quantity}</td>
                           {canRead && <td>{amount(item.buyPrice)}</td>}

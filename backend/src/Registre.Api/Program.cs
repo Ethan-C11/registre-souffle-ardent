@@ -77,6 +77,7 @@ api.MapAuth();
 api.MapMembers();
 api.MapInventory();
 api.MapOrders();
+api.MapRecipes();
 api.MapParties();
 api.MapExpenses();
 api.MapFiscal();

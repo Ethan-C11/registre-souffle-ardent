@@ -11,6 +11,7 @@ export type Tab =
   | 'semaine'
   | 'chroniques'
   | 'feuillets'
+  | 'transformation'
 
 /** In the default order, which the admins may change. */
 export const TABS: Record<Tab, string> = {
@@ -26,4 +27,5 @@ export const TABS: Record<Tab, string> = {
   semaine: 'La Semaine',
   chroniques: 'Chroniques',
   feuillets: 'Rapports',
+  transformation: 'Transformation',
 }

@@ -13,6 +13,7 @@ public record RecurringOrderRequest(
     DateOnly NextDate, bool Active, List<LineRequest> Lines, DateOnly? SeenNextDate = null, bool IsOffBook = false,
     int? ContributorId = null);
 public record OffBookOrderRequest(TradeType Type, List<LineRequest> Lines);
+public record EraseRequest(bool Restore);
 
 public record LineDto(int? ItemId, string Label, string? Item, int Quantity, decimal UnitPrice);
 public record OrderDto(
@@ -92,11 +93,12 @@ public static class OrderEndpoints
         orders.MapPost("/off-book", async (
             OffBookOrderRequest request, RegistreDbContext db, CurrentMember current, Ledger ledger) =>
         {
-            await current.RequireAdminAsync();
+            var actor = await current.RequireAdminAsync();
             return await ledger.WriteAsync(async () =>
             {
                 var lines = await CheckLinesAsync(db, request.Type, request.Lines);
-                await CarryOutOffBookAsync(ledger, request.Type, lines.Select(l => (l.ItemId, l.Quantity, l.UnitPrice)));
+                await CarryOutOffBookAsync(
+                    ledger, actor, request.Type, "", lines.Select(l => (l.ItemId, l.Quantity, l.UnitPrice)));
                 return Results.NoContent();
             });
         });
@@ -146,6 +148,28 @@ public static class OrderEndpoints
             return await ledger.WriteAsync(async () =>
             {
                 Close(await OpenOrderAsync(db, id), OrderStatus.Cancelled, actor);
+                return Results.NoContent();
+            });
+        });
+
+        // The ticket leaves the register for good, with its lines; what it moved is put back only if asked.
+        orders.MapPost("/{id:int}/erase", async (
+            int id, EraseRequest request, RegistreDbContext db, CurrentMember current, Ledger ledger) =>
+        {
+            await current.RequireAdminAsync();
+            return await ledger.WriteAsync(async () =>
+            {
+                var order = await db.Orders.Include(o => o.Lines).SingleOrDefaultAsync(o => o.Id == id)
+                    ?? throw RegistreException.NotFound();
+                var written = await db.Movements.IgnoreQueryFilters().Where(m => m.OrderId == id).ToListAsync();
+                if (!request.Restore)
+                    await ledger.ForgetAsync(written);
+                else if (order.Status == OrderStatus.Fulfilled && written.Count == 0)
+                    throw RegistreException.Conflict("La chronique a été purgée : supprimez ce ticket sans rien remettre.");
+                else
+                    await ledger.UndoAsync(written);
+
+                db.Orders.Remove(order);
                 return Results.NoContent();
             });
         });
@@ -213,7 +237,7 @@ public static class OrderEndpoints
 
                 if (template.IsOffBook)
                 {
-                    await CarryOutOffBookAsync(ledger, template.Type,
+                    await CarryOutOffBookAsync(ledger, actor, template.Type, template.Counterparty,
                         template.Lines.Select(l => (l.ItemId, l.Quantity, l.UnitPrice)));
                     template.NextDate = template.NextDate.AddDays(template.IntervalDays);
                     return Results.NoContent();
@@ -285,11 +309,26 @@ public static class OrderEndpoints
         ?? throw RegistreException.NotFound();
 
     private static async Task CarryOutOffBookAsync(
-        Ledger ledger, TradeType type, IEnumerable<(int? ItemId, int Quantity, decimal UnitPrice)> lines)
+        Ledger ledger, Member actor, TradeType type, string counterparty,
+        IEnumerable<(int? ItemId, int Quantity, decimal UnitPrice)> lines)
     {
         var sign = type.BringsCoin() ? 1 : -1;
         foreach (var (itemId, quantity, unitPrice) in lines)
-            await ledger.ApplyOffBookAsync(itemId, itemId is null ? 0 : -sign * quantity, sign * quantity * unitPrice);
+            await ledger.ApplyOffBookAsync(new Movement
+            {
+                Kind = type switch
+                {
+                    TradeType.Sale => MovementKind.Sale,
+                    TradeType.Purchase => MovementKind.Purchase,
+                    TradeType.ServiceRendered => MovementKind.ServiceRendered,
+                    _ => MovementKind.ServicePaid,
+                },
+                RecordedById = actor.Id,
+                ItemId = itemId,
+                Quantity = itemId is null ? 0 : -sign * quantity,
+                Gold = sign * quantity * unitPrice,
+                Reason = counterparty,
+            });
     }
 
     /// <summary>Sales and purchases name wares; services are described in words.</summary>

@@ -144,3 +144,9 @@ export function useDeleteRecurringOrder() {
 export function useGenerateOrder() {
   return useRegisterMutation((id: number) => http.post(`/recurring-orders/${id}/generate`))
 }
+
+export function useEraseOrder() {
+  return useRegisterMutation(({ id, restore }: { id: number; restore: boolean }) =>
+    http.post(`/orders/${id}/erase`, { restore }),
+  )
+}

@@ -17,11 +17,12 @@ public static class Tabs
     public const string Week = "semaine";
     public const string Chronicle = "chroniques";
     public const string Report = "feuillets";
+    public const string Transformation = "transformation";
 
     public static readonly IReadOnlyList<string> All =
     [
         Coffers, Participations, Company, Ranks, Tickets, Recurring,
-        Clients, Suppliers, Expenses, Week, Chronicle, Report,
+        Clients, Suppliers, Expenses, Week, Chronicle, Report, Transformation,
     ];
 
     public static bool Shows(this Rank rank, string tab) => rank.IsFounder || rank.Tabs.Contains(tab);

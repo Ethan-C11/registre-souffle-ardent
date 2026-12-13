@@ -9,7 +9,7 @@ import { Checkbox } from '@/components/ui/fields'
 import { Table } from '@/components/ui/Table'
 import { useCan, useStatus } from '@/features/auth/api'
 import { SalaryFolio } from '@/features/expenses/SalaryFolio'
-import { useDismissMember, useMembers, useReinstateMember, type Member } from '@/features/members/api'
+import { useDismissMember, useEraseMember, useMembers, useReinstateMember, type Member } from '@/features/members/api'
 import { ContributionFolio } from '@/features/members/ContributionFolio'
 import { MemberFolio } from '@/features/members/MemberFolio'
 import { cn } from '@/lib/cn'
@@ -22,6 +22,8 @@ export function MembersPage() {
   const members = useMembers()
   const dismiss = useDismissMember()
   const reinstate = useReinstateMember()
+  const erase = useEraseMember()
+  const isAdmin = useStatus().data?.member?.isAdmin
   const myId = useStatus().data?.member?.id
   const canManage = useCan('members.manage')
   const canRecord = useCan('movements.record')
@@ -44,7 +46,7 @@ export function MembersPage() {
       {open?.kind === 'salary' && (
         <SalaryFolio key={open.member.id} member={open.member} onClose={() => setOpen(null)} />
       )}
-      <ActionError errors={[dismiss.error, reinstate.error]} />
+      <ActionError errors={[dismiss.error, reinstate.error, erase.error]} />
 
       <QueryView query={members}>
         {(all) => (
@@ -116,6 +118,13 @@ export function MembersPage() {
                               label="Réintégrer"
                               confirm="Réintégrer dans le clan ?"
                               onConfirm={() => reinstate.mutate(member.id)}
+                            />
+                          )}
+                          {isAdmin && member.id !== myId && (
+                            <ConfirmButton
+                              label="Supprimer définitivement"
+                              confirm="Effacer pour toujours ?"
+                              onConfirm={() => erase.mutate(member.id)}
                             />
                           )}
                         </span>

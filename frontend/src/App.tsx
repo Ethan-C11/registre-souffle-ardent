@@ -19,6 +19,7 @@ import { RecurringOrdersPage } from '@/pages/RecurringOrdersPage'
 import { ReportPage } from '@/pages/ReportPage'
 import { ScalePage } from '@/pages/ScalePage'
 import { SuppliersPage } from '@/pages/SuppliersPage'
+import { TransformationPage } from '@/pages/TransformationPage'
 import { WaitingPage } from '@/pages/WaitingPage'
 import { WeekPage } from '@/pages/WeekPage'
 
@@ -57,6 +58,7 @@ export function App() {
     semaine: <WeekPage />,
     chroniques: <ChroniclePage />,
     feuillets: <ReportPage />,
+    transformation: <TransformationPage />,
   }
   const [first] = member.tabs
   const home = first ? tabPath(first) : '/'

@@ -22,7 +22,9 @@ export function MovementTable({ movements }: { movements: Movement[] }) {
             <td className="whitespace-nowrap">{formatShort(movement.occurredAt)}</td>
             <td>
               {KIND_LABELS[movement.kind]}
+              {movement.kind === 'participation' && ` ${signed(movement.value)}`}
               {movement.orderId !== null && <span className="text-ink-faded"> (ticket n° {movement.orderId})</span>}
+              {movement.isSecret && <span className="block text-sm text-wax italic">secret</span>}
             </td>
             <td>{movement.quantity === 0 ? movement.item : `${signed(movement.quantity)} ${movement.item}`}</td>
             <td>{movement.gold !== 0 && signed(movement.gold)}</td>

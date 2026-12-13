@@ -21,7 +21,7 @@ public class Ledger(RegistreDbContext db)
         return result;
     }
 
-    /// <summary>What the coffers hold: every recorded movement, and the net of the unrecorded ones.</summary>
+    /// <summary>What the coffers hold: every visible movement, and the net of what none accounts for.</summary>
     public async Task<decimal> CoffersAsync() =>
         await db.Movements.SumAsync(m => m.Gold) + (await db.Settings.SingleAsync()).OffBookGold;
 
@@ -53,14 +53,56 @@ public class Ledger(RegistreDbContext db)
     }
 
     /// <summary>
-    /// Changes stock and coin without writing anything down. Must be called inside <see cref="WriteAsync{T}"/>.
+    /// Changes stock and coin outside the register: the line kept is secret. Must be called inside
+    /// <see cref="WriteAsync{T}"/>.
     /// </summary>
-    public async Task ApplyOffBookAsync(int? itemId, int quantity, decimal gold)
+    public async Task ApplyOffBookAsync(Movement line)
     {
-        if (itemId is { } id) await MoveStockAsync(id, quantity);
-        if (gold == 0) return;
-        await CheckCoffersAsync(gold);
-        (await db.Settings.SingleAsync()).OffBookGold += gold;
+        if (line.ItemId is { } id) await MoveStockAsync(id, line.Quantity);
+        if (line.Gold != 0)
+        {
+            await CheckCoffersAsync(line.Gold);
+            (await db.Settings.SingleAsync()).OffBookGold += line.Gold;
+        }
+
+        line.IsSecret = true;
+        line.OccurredAt = DateTimeOffset.UtcNow;
+        db.Movements.Add(line);
+    }
+
+    /// <summary>
+    /// Erases lines while keeping what they did: coin, participation and wares brought are carried over. Must be
+    /// called inside <see cref="WriteAsync{T}"/>.
+    /// </summary>
+    public async Task ForgetAsync(IReadOnlyCollection<Movement> lines)
+    {
+        var counted = lines.Where(m => !m.IsSecret).ToList();
+        (await db.Settings.SingleAsync()).OffBookGold += counted.Sum(m => m.Gold);
+
+        foreach (var own in counted.Where(m => m.MemberId != null).GroupBy(m => m.MemberId!.Value))
+        {
+            (await db.Members.FindAsync(own.Key))!.CarriedContribution += own.Sum(m => m.Value);
+            foreach (var wares in own.Where(m => m.ItemId != null && m.Quantity != 0).GroupBy(m => m.ItemId!.Value))
+            {
+                var carried = await db.CarriedSupplies
+                    .SingleOrDefaultAsync(c => c.MemberId == own.Key && c.ItemId == wares.Key);
+                if (carried is null)
+                    db.CarriedSupplies.Add(carried = new CarriedSupply { MemberId = own.Key, ItemId = wares.Key });
+                carried.Quantity += wares.Sum(m => m.Quantity);
+            }
+        }
+
+        db.Movements.RemoveRange(lines);
+    }
+
+    /// <summary>Erases lines and what they did. Must be called inside <see cref="WriteAsync{T}"/>.</summary>
+    public async Task UndoAsync(IReadOnlyCollection<Movement> lines)
+    {
+        foreach (var line in lines.Where(m => m.ItemId != null && m.Quantity != 0))
+            await MoveStockAsync(line.ItemId!.Value, -line.Quantity);
+        var gold = lines.Where(m => !m.IsSecret).Sum(m => m.Gold);
+        if (gold != 0) await CheckCoffersAsync(-gold);
+        db.Movements.RemoveRange(lines);
     }
 
     private async Task MoveStockAsync(int itemId, int change)
@@ -77,7 +119,7 @@ public class Ledger(RegistreDbContext db)
     private async Task CheckCoffersAsync(decimal change)
     {
         var pending = db.ChangeTracker.Entries<Movement>()
-            .Where(e => e.State == EntityState.Added)
+            .Where(e => e.State == EntityState.Added && !e.Entity.IsSecret)
             .Sum(e => e.Entity.Gold);
         var coffers = await CoffersAsync() + pending + change;
         if (coffers < 0) throw RegistreException.Conflict("Les coffres ne contiennent pas assez de septims.");

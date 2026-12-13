@@ -71,7 +71,7 @@ public static class AuthEndpoints
 
                 var name = Check.Name(request.Name, "Votre nom");
                 var lowered = name.ToLower();
-                if (await db.Members.AnyAsync(m => m.Name.ToLower() == lowered))
+                if (await db.Members.AnyAsync(m => !m.Erased && m.Name.ToLower() == lowered))
                     throw RegistreException.Conflict("Ce nom figure déjà au registre.");
                 var login = Passwords.Login(request.Login);
                 if (await db.Members.AnyAsync(m => m.Login == login))

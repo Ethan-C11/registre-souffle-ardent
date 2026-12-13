@@ -100,6 +100,143 @@ public class FeatureTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Secret_lines_are_shown_to_admins_who_ask_and_counted_nowhere()
+    {
+        var ware = await WareAsync();
+        var owner = await _clan.EnrolAsync("Delphine", "Propriétaire");
+        var me = (await Chief.Get("/api/auth/status")).GetProperty("member").Id();
+        async Task<int> LinesAsync(HttpClient client, string query) =>
+            (await client.Get($"/api/movements{query}")).GetArrayLength();
+        var written = await LinesAsync(Chief, "");
+        await Chief.Post("/api/off-book", new { quantity = 0, gold = 100 });
+        await Chief.Post("/api/off-book", new { itemId = ware, quantity = 3, gold = 0 });
+        await Chief.Post($"/api/participations/{me}", new { amount = 40, reason = "Dû", secret = true });
+        await Chief.Post($"/api/participations/{me}", new { amount = 2, reason = "Aide", secret = false });
+
+        // Only the traced participation shows, unless an admin asks for the rest.
+        Assert.Equal(written + 1, await LinesAsync(Chief, ""));
+        Assert.Equal(written + 4, await LinesAsync(Chief, "?secret=true"));
+        Assert.Equal(written + 1, await LinesAsync(owner, "?secret=true"));
+        var report = await Chief.Get($"/api/reports/week?week={Day()}");
+        Assert.DoesNotContain(report.GetProperty("movements").EnumerateArray(), m => m.GetProperty("isSecret").GetBoolean());
+        Assert.Equal(0, Number(report.GetProperty("official"), "sales"));
+        Assert.Equal(100, Number(await Chief.Get("/api/treasury"), "gold"));
+        var share = (await Chief.Get("/api/participations")).EnumerateArray().Single(p => p.Id() == me);
+        Assert.Equal(42, Number(share, "contribution"));
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await owner.PostAsJsonAsync($"/api/participations/{me}", new { amount = 1, secret = false })).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_purge_empties_the_chronicle_and_keeps_coffers_stock_and_shares()
+    {
+        var ware = await WareAsync();
+        var owner = await _clan.EnrolAsync("Delphine", "Propriétaire");
+        var me = (await Chief.Get("/api/auth/status")).GetProperty("member").Id();
+        await Chief.Post("/api/movements", new { kind = "deposit", memberId = me, itemId = ware, quantity = 5, gold = 30 });
+        await Chief.Post("/api/off-book", new { quantity = 0, gold = 7 });
+        var before = Number((await Chief.Get("/api/participations")).EnumerateArray().Single(p => p.Id() == me), "contribution");
+
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await owner.PostAsJsonAsync("/api/movements/purge", new { confirmation = "PURGER" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await Chief.PostAsJsonAsync("/api/movements/purge", new { confirmation = "oui" })).StatusCode);
+        await Chief.Post("/api/movements/purge", new { confirmation = "PURGER" });
+
+        Assert.Empty((await Chief.Get("/api/movements?secret=true")).EnumerateArray());
+        Assert.Equal(37, Number(await Chief.Get("/api/treasury"), "gold"));
+        Assert.Equal(before, Number((await Chief.Get("/api/participations")).EnumerateArray().Single(p => p.Id() == me), "contribution"));
+        var supply = (await Chief.Get($"/api/participations/{me}/supplies")).EnumerateArray().Single();
+        Assert.Equal(5, supply.GetProperty("quantity").GetInt32());
+    }
+
+    [Fact]
+    public async Task An_admin_erases_a_ticket_with_or_without_putting_things_back()
+    {
+        var ware = await WareAsync();
+        await Chief.Post("/api/off-book", new { itemId = ware, quantity = 10, gold = 0 });
+        await TicketAsync("sale", Ware(ware, 2, 10));
+        await TicketAsync("sale", Ware(ware, 3, 10));
+        var owner = await _clan.EnrolAsync("Delphine", "Propriétaire");
+        var tickets = (await Chief.Get("/api/orders")).EnumerateArray().OrderBy(o => o.Id()).Select(o => o.Id()).ToList();
+        async Task<(int Stock, decimal Gold)> HeldAsync() => (
+            (await Chief.Get("/api/items")).EnumerateArray().Single(i => i.Id() == ware).GetProperty("quantity").GetInt32(),
+            Number(await Chief.Get("/api/treasury"), "gold"));
+        Assert.Equal((1005, 50m), await HeldAsync());
+
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await owner.PostAsJsonAsync($"/api/orders/{tickets[0]}/erase", new { restore = false })).StatusCode);
+        await Chief.Post($"/api/orders/{tickets[0]}/erase", new { restore = false });
+        Assert.Equal((1005, 50m), await HeldAsync());
+        await Chief.Post($"/api/orders/{tickets[1]}/erase", new { restore = true });
+        Assert.Equal((1008, 20m), await HeldAsync());
+
+        Assert.Empty((await Chief.Get("/api/orders")).EnumerateArray());
+        Assert.DoesNotContain((await Chief.Get("/api/movements")).EnumerateArray(),
+            m => m.GetProperty("orderId").ValueKind != JsonValueKind.Null);
+    }
+
+    [Fact]
+    public async Task A_member_struck_for_good_leaves_the_lists_but_not_the_history()
+    {
+        await Chief.Post("/api/ranks", new { name = "Forgeron", permissions = Array.Empty<string>() });
+        await _clan.EnrolAsync("Faendal", "Forgeron");
+        var rank = (await Chief.Get("/api/ranks")).EnumerateArray().Single(r => r.GetProperty("name").GetString() == "Forgeron").Id();
+        var id = (await Chief.Get("/api/members")).EnumerateArray().Single(m => m.GetProperty("name").GetString() == "Faendal").Id();
+        await Chief.Post("/api/movements", new { kind = "deposit", memberId = id, quantity = 0, gold = 5 });
+        await Chief.Post($"/api/members/{id}/erase");
+
+        Assert.DoesNotContain((await Chief.Get("/api/members")).EnumerateArray(), m => m.Id() == id);
+        Assert.Equal("Faendal", (await Chief.Get("/api/movements"))[0].GetProperty("member").GetString());
+        (await Chief.DeleteAsync($"/api/ranks/{rank}")).EnsureSuccessStatusCode();
+        // The name and the login are free again.
+        await _clan.EnrolAsync("Faendal", "Membre");
+    }
+
+    [Fact]
+    public async Task A_recipe_turns_ingredients_into_a_product_openly_or_in_secret()
+    {
+        var iron = await WareAsync();
+        var ingot = (await Chief.Post("/api/items",
+            new { name = "Lingot", buyPrice = 0, sellPrice = 0, contributionValue = 0 })).Id();
+        await Chief.Post("/api/recipes", new
+        {
+            name = "Fonte", productId = ingot, productQuantity = 1,
+            ingredients = new[] { new { itemId = iron, quantity = 2 } },
+        });
+        var recipe = (await Chief.Get("/api/recipes"))[0].Id();
+        async Task<(int Iron, int Ingot)> StockAsync()
+        {
+            var items = (await Chief.Get("/api/items")).EnumerateArray().ToList();
+            int Of(int id) => items.Single(i => i.Id() == id).GetProperty("quantity").GetInt32();
+            return (Of(iron), Of(ingot));
+        }
+        var lines = (await Chief.Get("/api/movements")).GetArrayLength();
+
+        await Chief.Post($"/api/recipes/{recipe}/craft", new { times = 3 });
+        Assert.Equal((994, 3), await StockAsync());
+        await Chief.Post($"/api/recipes/{recipe}/craft", new { times = 1, secret = true });
+        Assert.Equal((992, 4), await StockAsync());
+        Assert.Equal(lines + 2, (await Chief.Get("/api/movements")).GetArrayLength());
+
+        // Short of an ingredient, nothing moves.
+        Assert.Equal(HttpStatusCode.Conflict,
+            (await Chief.PostAsJsonAsync($"/api/recipes/{recipe}/craft", new { times = 500 })).StatusCode);
+        Assert.Equal((992, 4), await StockAsync());
+
+        // The workshop is the admins' until a rank is given the tab, and recipes and secrets stay theirs.
+        var owner = await _clan.EnrolAsync("Delphine", "Propriétaire");
+        Assert.Equal(HttpStatusCode.Forbidden, (await owner.GetAsync("/api/recipes")).StatusCode);
+        var rank = (await Chief.Get("/api/ranks")).EnumerateArray().Single(r => r.GetProperty("name").GetString() == "Propriétaire");
+        await Chief.Put($"/api/ranks/{rank.Id()}",
+            new { name = "Propriétaire", permissions = rank.GetProperty("permissions"), tabs = new[] { "transformation" } });
+        await owner.Post($"/api/recipes/{recipe}/craft", new { times = 1 });
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await owner.PostAsJsonAsync($"/api/recipes/{recipe}/craft", new { times = 1, secret = true })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await owner.DeleteAsync($"/api/recipes/{recipe}")).StatusCode);
+    }
+
+    [Fact]
     public async Task A_plain_member_looks_at_three_tabs_and_writes_nothing()
     {
         var ware = await WareAsync();

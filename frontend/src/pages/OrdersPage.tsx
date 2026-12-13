@@ -6,7 +6,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { QueryView } from '@/components/QueryView'
 import { Button } from '@/components/ui/Button'
 import { Field, Select } from '@/components/ui/fields'
-import { useCan } from '@/features/auth/api'
+import { useCan, useStatus } from '@/features/auth/api'
 import { useMembers } from '@/features/members/api'
 import {
   bringsCoin,
@@ -19,6 +19,7 @@ import {
   type OrderStatus,
   type TradeType,
 } from '@/features/orders/api'
+import { EraseTicket } from '@/features/orders/EraseTicket'
 import { OrderFolio } from '@/features/orders/OrderFolio'
 import { useParties } from '@/features/parties/api'
 import { septims } from '@/lib/format'
@@ -46,6 +47,7 @@ export function OrdersPage() {
   const cancel = useCancelOrder()
   const canManage = useCan('orders.manage')
   const canFulfill = useCan('orders.fulfill')
+  const isAdmin = useStatus().data?.member?.isAdmin
   const [writing, setWriting] = useState(false)
   const [status, setStatus] = useState<OrderStatus | ''>(filtered ? '' : 'open')
 
@@ -137,6 +139,7 @@ export function OrdersPage() {
                       </span>
                     )}
                   </div>
+                  {isAdmin && <EraseTicket order={order} />}
                 </li>
               ))}
             </ul>

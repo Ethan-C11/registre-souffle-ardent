@@ -25,7 +25,8 @@ public static class Seed
                         Permissions.OrdersManage, Permissions.OrdersFulfill,
                         Permissions.ExpensesSubmit, Permissions.ExpensesManage, Permissions.SuppliersManage,
                     ],
-                    Tabs = [.. Tabs.All],
+                    // The workshop stays with the admins until they open it to a rank.
+                    Tabs = [.. Tabs.All.Where(tab => tab != Tabs.Transformation)],
                 },
                 // Looks, and writes nothing.
                 new Rank

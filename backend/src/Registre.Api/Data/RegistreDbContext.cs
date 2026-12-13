@@ -8,6 +8,8 @@ public class RegistreDbContext(DbContextOptions<RegistreDbContext> options) : Db
     public DbSet<Member> Members => Set<Member>();
     public DbSet<Item> Items => Set<Item>();
     public DbSet<Movement> Movements => Set<Movement>();
+    public DbSet<CarriedSupply> CarriedSupplies => Set<CarriedSupply>();
+    public DbSet<Recipe> Recipes => Set<Recipe>();
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<RecurringOrder> RecurringOrders => Set<RecurringOrder>();
     public DbSet<Supplier> Suppliers => Set<Supplier>();
@@ -28,12 +30,16 @@ public class RegistreDbContext(DbContextOptions<RegistreDbContext> options) : Db
     protected override void OnModelCreating(ModelBuilder model)
     {
         model.Entity<Rank>().HasIndex(r => r.Name).IsUnique();
-        model.Entity<Member>().HasIndex(m => m.Name).IsUnique();
+        model.Entity<Member>().HasIndex(m => m.Name).IsUnique().HasFilter("NOT \"Erased\"");
         model.Entity<Member>().HasIndex(m => m.Login).IsUnique();
         model.Entity<Item>().HasIndex(i => i.Name).IsUnique();
         model.Entity<TaxRecord>().HasIndex(t => t.WeekStart).IsUnique();
         model.Entity<WeekCharge>().HasIndex(c => c.WeekStart).IsUnique();
         model.Entity<Movement>().HasIndex(m => m.OccurredAt);
+        // Secret lines stay out of every sum and list unless asked for by name.
+        model.Entity<Movement>().HasQueryFilter(m => !m.IsSecret);
+        model.Entity<CarriedSupply>().HasIndex(s => new { s.MemberId, s.ItemId }).IsUnique();
+        model.Entity<CarriedSupply>().HasOne<Member>().WithMany().HasForeignKey(s => s.MemberId);
 
         model.Entity<Member>().HasOne(m => m.Rank).WithMany().OnDelete(DeleteBehavior.Restrict);
         model.Entity<Movement>().HasOne(m => m.Member).WithMany().OnDelete(DeleteBehavior.Restrict);
@@ -53,6 +59,9 @@ public class RegistreDbContext(DbContextOptions<RegistreDbContext> options) : Db
         model.Entity<Client>().HasIndex(c => c.Name).IsUnique();
         model.Entity<Supplier>().HasIndex(c => c.Name).IsUnique();
         model.Entity<TaxBracket>().HasIndex(b => b.From).IsUnique();
+
+        model.Entity<Recipe>().HasIndex(r => r.Name).IsUnique();
+        model.Entity<Recipe>().HasMany(r => r.Ingredients).WithOne().IsRequired().OnDelete(DeleteBehavior.Cascade);
 
         model.Entity<Order>().HasMany(o => o.Lines).WithOne().IsRequired().OnDelete(DeleteBehavior.Cascade);
         model.Entity<RecurringOrder>().HasMany(o => o.Lines).WithOne().IsRequired().OnDelete(DeleteBehavior.Cascade);
