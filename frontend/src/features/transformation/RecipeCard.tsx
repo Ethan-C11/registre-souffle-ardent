@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/Button'
 import { Checkbox, Field, Input } from '@/components/ui/fields'
 import { useStatus } from '@/features/auth/api'
 import { cn } from '@/lib/cn'
+import { septims } from '@/lib/format'
 import { useCraft, useDeleteRecipe, type Recipe } from './api'
 
 export function RecipeCard({ recipe, onEdit }: { recipe: Recipe; onEdit: () => void }) {
@@ -47,6 +48,10 @@ export function RecipeCard({ recipe, onEdit }: { recipe: Recipe; onEdit: () => v
           )
         })}
       </ul>
+      <p className="mb-3 text-sm italic">
+        Coût : {septims(recipe.cost * count)} · Vente : {septims(recipe.worth * count)} · Écart :{' '}
+        {septims((recipe.worth - recipe.cost) * count)}
+      </p>
       {short && (
         <p role="alert" className="mb-2 font-bold text-wax">
           Stock insuffisant.

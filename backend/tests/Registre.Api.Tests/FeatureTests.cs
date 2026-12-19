@@ -242,6 +242,11 @@ public class FeatureTests : IAsyncLifetime
         }
         var lines = (await Chief.Get("/api/movements")).GetArrayLength();
 
+        // Two irons bought at 3 each cost 6; the ingot is worth nothing.
+        var priced = (await Chief.Get("/api/recipes"))[0];
+        Assert.Equal(6, Number(priced, "cost"));
+        Assert.Equal(0, Number(priced, "worth"));
+
         await Chief.Post($"/api/recipes/{recipe}/craft", new { times = 3 });
         Assert.Equal((994, 3), await StockAsync());
         await Chief.Post($"/api/recipes/{recipe}/craft", new { times = 1, secret = true });

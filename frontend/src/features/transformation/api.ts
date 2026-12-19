@@ -9,7 +9,12 @@ export type Recipe = {
   name: string
   productId: number
   product: string
+  categoryId: number | null
   productQuantity: number
+  /** What one craft costs at the buying prices. */
+  cost: number
+  /** What the product of one craft sells for. */
+  worth: number
   ingredients: Ingredient[]
 }
 

@@ -10,7 +10,8 @@ public record CraftRequest(int Times, bool Secret = false);
 
 public record IngredientDto(int ItemId, string Item, int Quantity, int Stock);
 public record RecipeDto(
-    int Id, string Name, int ProductId, string Product, int ProductQuantity, IReadOnlyList<IngredientDto> Ingredients);
+    int Id, string Name, int ProductId, string Product, int? CategoryId, int ProductQuantity,
+    decimal Cost, decimal Worth, IReadOnlyList<IngredientDto> Ingredients);
 
 public static class RecipeEndpoints
 {
@@ -30,7 +31,9 @@ public static class RecipeEndpoints
                 .OrderBy(r => r.Name)
                 .ToListAsync();
             return all.Select(r => new RecipeDto(
-                r.Id, r.Name, r.ProductId, r.Product.Name, r.ProductQuantity,
+                r.Id, r.Name, r.ProductId, r.Product.Name, r.Product.CategoryId, r.ProductQuantity,
+                // What one craft costs at the buying prices, and what its product sells for.
+                r.Ingredients.Sum(i => i.Quantity * i.Item.BuyPrice), r.ProductQuantity * r.Product.SellPrice,
                 r.Ingredients.OrderBy(i => i.Item.Name)
                     .Select(i => new IngredientDto(i.ItemId, i.Item.Name, i.Quantity, i.Item.Quantity))
                     .ToList()));

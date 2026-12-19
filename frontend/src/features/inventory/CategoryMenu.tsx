@@ -1,23 +1,27 @@
 import { cn } from '@/lib/cn'
 import { roman } from '@/lib/format'
-import type { Category, Item } from './api'
+import type { Category } from './api'
+
+type Filed = { categoryId: number | null }
 
 /** `''` shows everything, `'none'` the wares not yet filed. */
-export function matchesCategory(item: Item, chosen: string): boolean {
+export function matchesCategory(item: Filed, chosen: string): boolean {
   if (chosen === '') return true
   return chosen === 'none' ? item.categoryId === null : item.categoryId === Number(chosen)
 }
 
 type CategoryMenuProps = {
   categories: Category[]
-  items: Item[]
+  items: Filed[]
   chosen: string
   onChoose: (chosen: string) => void
+  /** What the first entry, showing everything, is called. */
+  all?: string
 }
 
-export function CategoryMenu({ categories, items, chosen, onChoose }: CategoryMenuProps) {
+export function CategoryMenu({ categories, items, chosen, onChoose, all = '✦ Toutes mes marchandises' }: CategoryMenuProps) {
   const entries = [
-    { value: '', label: '✦ Toutes mes marchandises' },
+    { value: '', label: all },
     ...categories.map((c) => ({ value: String(c.id), label: `${roman(c.number)}. ${c.name}` })),
     ...(items.some((item) => item.categoryId === null) ? [{ value: 'none', label: 'Sans catégorie' }] : []),
   ]
